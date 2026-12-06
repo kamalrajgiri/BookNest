@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import {Provider} from 'react-redux';
-import {store} from './store/store';
+import { Provider } from 'react-redux';
+import { store } from './store/store';
 import { sessionExpired } from './features/auth/authSlice.ts';
 import { setSessionExpiredHandler } from './services/api.ts';
 import './index.css';
@@ -13,7 +13,7 @@ setSessionExpiredHandler(() => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-     <Provider store={store}>
+    <Provider store={store}>
       <App />
     </Provider>
   </StrictMode>,

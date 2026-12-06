@@ -8,25 +8,31 @@ import cartRoutes from './routes/cartRoutes.js';
 import wishlistRoutes from './routes/wishlistRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
+import { stripeWebhook } from './controllers/paymentController.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 
 const app: Application = express();
 
 app.use(helmet());
 
-const allowedOrigins = [process.env.CLIENT_URL,'http://localhost:5173'].filter( (origin):origin is string => Boolean(origin));
+const allowedOrigins = [process.env.CLIENT_URL, 'http://localhost:5173'].filter((origin): origin is string => Boolean(origin));
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if(!origin || allowedOrigins.includes(origin)){
-        callback(null,true);
-      }else {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
         callback(new Error('Not allowed by CORS'));
       }
-    } ,
+    },
     credentials: true,
   })
+);
+
+app.post('/api/payments/stripe/webhook',
+  express.raw({ type: 'application/json' }),
+  stripeWebhook
 );
 
 app.use(express.json());
@@ -41,7 +47,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 });
 
 app.use('/api/auth', authRoutes);
-app.use('/api/books',bookRoutes);
+app.use('/api/books', bookRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/orders', orderRoutes);

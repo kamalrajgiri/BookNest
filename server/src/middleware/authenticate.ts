@@ -1,37 +1,37 @@
-import type { Request, Response, NextFunction} from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, type AccessTokenPayload } from '../utils/token.js';
 
-declare global{
-    namespace Express{
-        interface Request{
+declare global {
+    namespace Express {
+        interface Request {
             user?: AccessTokenPayload;
         }
     }
 }
 
-export function authenticate(req:Request, res:Response, next: NextFunction): void {
+export function authenticate(req: Request, res: Response, next: NextFunction): void {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')){
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
         res.status(401).json({
-            message:'Authentication required. Provide a valid Bearer token.',
+            message: 'Authentication required. Provide a valid Bearer token.',
         });
         return;
     }
     const token = authHeader.slice('Bearer '.length).trim();
 
-    if(!token){
+    if (!token) {
         res.status(401).json({
-            message:'Authentication token is missing.',
+            message: 'Authentication token is missing.',
         })
         return;
     }
 
-    try{
+    try {
         const payload = verifyAccessToken(token);
         req.user = payload;
         next();
-    } catch(error) {
+    } catch (error) {
         console.log('Access token verification failed', error);
         res.status(401).json({
             message: 'Invalid or expired access token.',

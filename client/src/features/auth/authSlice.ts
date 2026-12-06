@@ -2,20 +2,24 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
 import {
   login as loginService,
+  googleLogin as googleLoginService,
   register as registerService,
   refreshSession,
   logout as logoutService,
 } from '../../services/authService';
 
-import type {
-  User,
-  AuthResponse,
+import {
+  type User,
+  type AuthResponse,
+  type RegisterResponse,
 } from '../../types/auth';
 
 import type {
   LoginCredentials,
   RegisterCredentials,
 } from '../../services/authService';
+
+import { ApiError } from '../../services/api';
 
 interface AuthState {
   user: User | null;
@@ -29,6 +33,33 @@ const initialState: AuthState = {
   error: null,
 };
 
+export interface LoginError {
+  message: string;
+  requiresVerification?: boolean;
+}
+
+function getLoginError(error: unknown): LoginError {
+  if (error instanceof ApiError) {
+    const data = error.data;
+
+    if (typeof data === 'object' && data !== null) {
+      const response = data as Record<string, unknown>;
+
+      return {
+        message:
+          typeof response.message === 'string'
+            ? response.message
+            : error.message,
+        requiresVerification: response.requiresVerification === true,
+      };
+    }
+
+    return { message: error.message };
+  }
+
+  return { message: getErrorMessage(error) };
+}
+
 function getErrorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
@@ -38,12 +69,27 @@ function getErrorMessage(error: unknown): string {
 export const login = createAsyncThunk<
   AuthResponse,
   LoginCredentials,
-  { rejectValue: string }
+  { rejectValue: LoginError }
 >(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
     try {
       return await loginService(credentials);
+    } catch (error) {
+      return rejectWithValue(getLoginError(error));
+    }
+  }
+);
+
+export const loginWithGoogle = createAsyncThunk<
+  AuthResponse,
+  string,
+  { rejectValue: string }
+>(
+  'auth/googleLogin',
+  async (credential, { rejectWithValue }) => {
+    try {
+      return await googleLoginService(credential);
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -51,15 +97,14 @@ export const login = createAsyncThunk<
 );
 
 export const register = createAsyncThunk<
-  User,
+  RegisterResponse,
   RegisterCredentials,
   { rejectValue: string }
 >(
   'auth/register',
   async (credentials, { rejectWithValue }) => {
     try {
-      const response = await registerService(credentials);
-      return response.user;
+      return await registerService(credentials);
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -103,7 +148,7 @@ const authSlice = createSlice({
     builder
       // Login
       .addCase(login.pending, (state) => {
-        state.status = 'loading';
+        // state.status = 'loading';
         state.error = null;
       })
       .addCase(login.fulfilled, (state, action) => {
@@ -113,7 +158,22 @@ const authSlice = createSlice({
       })
       .addCase(login.rejected, (state, action) => {
         state.status = 'unauthenticated';
-        state.error = action.payload ?? 'Login failed.';
+        state.error = action.payload?.message ?? 'Login failed.';
+      })
+
+      // Google Login
+      .addCase(loginWithGoogle.pending, (state) => {
+        state.status = 'loading';
+        state.error = null;
+      })
+      .addCase(loginWithGoogle.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.status = 'authenticated';
+        state.error = null;
+      })
+      .addCase(loginWithGoogle.rejected, (state, action) => {
+        state.status = 'unauthenticated';
+        state.error = action.payload ?? 'Google login failed.';
       })
 
       // Registration

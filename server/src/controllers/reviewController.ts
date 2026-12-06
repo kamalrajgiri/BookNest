@@ -397,7 +397,7 @@ export async function deleteReview(
 
       const bookId = review.bookId;
 
-      await review.destroy();
+      await review.destroy({ transaction });
 
       await updateBookAverageRating(
         book,

@@ -1,7 +1,6 @@
-
 import { apiRequest } from './api';
 import type {
-    Book,
+  Book,
   BooksResponse,
   BookQueryParams,
 } from '../types/book';
@@ -52,9 +51,6 @@ export async function getBookById(id: number): Promise<Book> {
   const response = await apiRequest<BookResponse>(`/books/${id}`);
   return response.data;
 }
-
-
-
 export interface BookInput {
   title: string;
   author: string;
@@ -90,3 +86,32 @@ export async function deleteBook(id: number): Promise<void> {
   });
 }
 
+
+export async function uploadBookCover(
+  id: number,
+  file: File
+): Promise<Book> {
+  const formData = new FormData();
+  formData.append('cover', file);
+
+  const response = await apiRequest<BookResponse>(
+    `/books/${id}/cover`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+
+  return response.data;
+}
+
+export async function removeBookCover(id: number): Promise<Book> {
+  const response = await apiRequest<BookResponse>(
+    `/books/${id}/cover`,
+    {
+      method: 'DELETE',
+    }
+  );
+
+  return response.data;
+}

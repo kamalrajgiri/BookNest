@@ -20,8 +20,10 @@ class Book extends Model<InferAttributes<Book>, InferCreationAttributes<Book>> {
     declare rating: CreationOptional<string | null>;
 
     declare createdAt: CreationOptional<Date>;
-    declare updatedAt: CreationOptional<Date>;  
+    declare updatedAt: CreationOptional<Date>;
     declare deletedAt: CreationOptional<Date | null>;
+    declare coverImageUrl: CreationOptional<string | null>;
+    declare coverImagePublicId: CreationOptional<string | null>;
 }
 
 Book.init(
@@ -39,7 +41,7 @@ Book.init(
             type: DataTypes.STRING(150),
             allowNull: false,
         },
-        description:{
+        description: {
             type: DataTypes.TEXT,
             allowNull: true,
         },
@@ -47,7 +49,7 @@ Book.init(
             type: DataTypes.DECIMAL(10, 2),
             allowNull: false,
             validate: {
-                            min: 0.01,
+                min: 0.01,
             },
         },
         stock: {
@@ -62,6 +64,14 @@ Book.init(
                 min: 0,
                 max: 5,
             },
+        },
+        coverImageUrl: {
+            type: DataTypes.STRING(2048),
+            allowNull: true,
+        },
+        coverImagePublicId: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
         },
         createdAt: DataTypes.DATE,
         updatedAt: DataTypes.DATE,

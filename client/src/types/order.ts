@@ -1,4 +1,3 @@
-
 export type OrderStatus =
   | 'pending'
   | 'paid'
@@ -11,6 +10,8 @@ export type PaymentStatus =
   | 'pending'
   | 'completed'
   | 'failed';
+
+export type PaymentProvider = 'khalti' | 'stripe';
 
 export interface CreatedOrderItem {
   bookId: number;
@@ -62,11 +63,13 @@ export interface OrderPayment {
   id: number;
   orderId: number;
   amount: string;
-  provider: 'khalti';
+  provider: PaymentProvider;
+  providerSelected: boolean;
   transactionId: string | null;
   status: PaymentStatus;
   paymentUrl: string | null;
   expiresAt: string | null;
+  stripeSessionId: string | null;
   createdAt: string;
   updatedAt: string;
   pidx: string | null;
@@ -82,10 +85,10 @@ export interface Order {
   OrderItems: OrderItem[];
   Payment: OrderPayment;
   User?: {
-  id: number;
-  name: string;
-  email: string;
-};
+    id: number;
+    name: string;
+    email: string;
+  };
 }
 
 export interface OrdersResponse {
@@ -103,18 +106,21 @@ export interface OrderMessageResponse {
   message: string;
 }
 
-export interface KhaltiInitiateResponse {
+export interface PaymentInitiateResponse {
   message: string;
   data: {
     orderId: number;
-    pidx: string;
-    paymentUrl: string;
-    expiresAt: string;
-    expiresIn: number;
+    provider: PaymentProvider;
+    pidx?: string;
+    paymentUrl?: string;
+    sessionId?: string;
+    expiresAt?: string;
+    expiresIn?: number;
+    paymentStatus?: PaymentStatus;
   };
 }
 
-export interface KhaltiVerificationResponse {
+export interface PaymentVerificationResponse {
   message: string;
   data: {
     orderId: number;
@@ -125,3 +131,6 @@ export interface KhaltiVerificationResponse {
     currency?: string;
   };
 }
+
+export type khaltiInitiateResponse = PaymentInitiateResponse;
+export type khaltiVerificationResponse = PaymentVerificationResponse;

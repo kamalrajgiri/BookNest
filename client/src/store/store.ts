@@ -8,7 +8,7 @@ export const store = configureStore({
   reducer: {
     auth: authReducer,
     cart: cartReducer,
-    wishlist : wishlistReducer,
+    wishlist: wishlistReducer,
   },
 });
 

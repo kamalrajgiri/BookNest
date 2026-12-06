@@ -10,6 +10,8 @@ import Payment from './Payment.js';
 import RefreshToken from './RefreshToken.js';
 import Review from './Review.js';
 import Notification from './Notification.js';
+import PaymentAttempt from './PaymentAttempt.js';
+import EmailVerification from './EmailVerification.js';
 
 User.hasOne(Cart, { foreignKey: 'userId' });
 Cart.belongsTo(User, { foreignKey: 'userId' });
@@ -39,6 +41,15 @@ OrderItem.belongsTo(Book, { foreignKey: 'bookId' });
 Order.hasOne(Payment, { foreignKey: 'orderId' });
 Payment.belongsTo(Order, { foreignKey: 'orderId' });
 
+Payment.hasMany(PaymentAttempt, {
+  foreignKey: 'paymentId',
+  onDelete: 'CASCADE',
+});
+
+PaymentAttempt.belongsTo(Payment, {
+  foreignKey: 'paymentId',
+});
+
 // Book - CartItem
 Book.hasMany(CartItem, { foreignKey: 'bookId' });
 CartItem.belongsTo(Book, { foreignKey: 'bookId' });
@@ -50,6 +61,13 @@ WishlistItem.belongsTo(Book, { foreignKey: 'bookId' });
 // User - RefreshToken
 User.hasMany(RefreshToken, { foreignKey: 'userId' });
 RefreshToken.belongsTo(User, { foreignKey: 'userId' });
+
+// User - EmailVerification
+User.hasOne(EmailVerification, {
+  foreignKey: 'userId',
+  onDelete: 'CASCADE',
+});
+EmailVerification.belongsTo(User, { foreignKey: 'userId' });
 
 // User - Review
 User.hasMany(Review, { foreignKey: 'userId' });
@@ -76,4 +94,5 @@ export {
   RefreshToken,
   Review,
   Notification,
+  EmailVerification,
 };

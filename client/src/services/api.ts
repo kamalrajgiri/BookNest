@@ -1,4 +1,3 @@
-
 const API_URL = import.meta.env.VITE_API_URL;
 
 if (!API_URL) {
@@ -19,11 +18,13 @@ export function setSessionExpiredHandler(handler: () => void): void {
 
 export class ApiError extends Error {
   status: number;
+  data: unknown;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -64,7 +65,7 @@ async function refreshAccessToken(): Promise<string | null> {
         const data: unknown = await response.json().catch(() => null);
 
         if (!response.ok) {
-          throw new ApiError(getErrorMessage(data), response.status);
+          throw new ApiError(getErrorMessage(data), response.status, data);
         }
 
         const result = data as RefreshResponse;
@@ -144,7 +145,7 @@ export async function apiRequest<T>(
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(getErrorMessage(data), response.status);
+    throw new ApiError(getErrorMessage(data), response.status, data);
   }
 
   return data as T;

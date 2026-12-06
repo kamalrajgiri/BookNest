@@ -1,4 +1,3 @@
-
 export interface Book {
   id: number;
   title: string;
@@ -7,6 +6,8 @@ export interface Book {
   price: string;
   stock: number;
   rating: string;
+  coverImageUrl: string | null;
+  coverImagePublicId: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

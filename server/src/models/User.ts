@@ -25,6 +25,7 @@ class User extends Model<
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
   declare deletedAt: CreationOptional<Date | null>;
+  declare emailVerified: CreationOptional<boolean>;
 }
 
 User.init(
@@ -45,7 +46,12 @@ User.init(
       allowNull: false,
       unique: true,
     },
-
+    emailVerified: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+      field: 'email_verified',
+    },
     passwordHash: {
       type: DataTypes.STRING(255),
       allowNull: true,

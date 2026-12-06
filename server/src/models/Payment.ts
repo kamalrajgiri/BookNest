@@ -8,7 +8,7 @@ import {
 
 import { sequelize } from '../config/database.js';
 
-export type PaymentProvider = 'khalti';
+export type PaymentProvider = 'khalti' | 'stripe';
 export type PaymentStatus = 'pending' | 'completed' | 'failed';
 
 class Payment extends Model<
@@ -23,10 +23,11 @@ class Payment extends Model<
   declare transactionId: CreationOptional<string | null>;
   declare status: CreationOptional<PaymentStatus>;
   declare paymentUrl: CreationOptional<string | null>;
-declare expiresAt: CreationOptional<Date | null>;
-
+  declare expiresAt: CreationOptional<Date | null>;
+  declare providerSelected: CreationOptional<boolean>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
+  declare stripeSessionId: CreationOptional<string | null>;
 }
 
 Payment.init(
@@ -50,7 +51,7 @@ Payment.init(
     },
 
     provider: {
-      type: DataTypes.ENUM('khalti'),
+      type: DataTypes.ENUM('khalti', 'stripe'),
       allowNull: false,
       defaultValue: 'khalti',
     },
@@ -76,21 +77,33 @@ Payment.init(
       field: 'updated_at',
     },
     pidx: {
-  type: DataTypes.STRING(255),
-  allowNull: true,
-  unique: true,
-},
-paymentUrl: {
-  type: DataTypes.STRING(1000),
-  allowNull: true,
-  field: 'payment_url',
-},
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      unique: true,
+    },
+    paymentUrl: {
+      type: DataTypes.STRING(1000),
+      allowNull: true,
+      field: 'payment_url',
+    },
+    stripeSessionId: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      unique: true,
+      field: 'stripe_session_id',
+    },
+    providerSelected: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'provider_selected',
+    },
 
-expiresAt: {
-  type: DataTypes.DATE,
-  allowNull: true,
-  field: 'expires_at',
-},
+    expiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'expires_at',
+    },
   },
   {
     sequelize,
@@ -98,7 +111,7 @@ expiresAt: {
     timestamps: true,
     underscored: true,
   },
-  
+
 );
 
 export default Payment;

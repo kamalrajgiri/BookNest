@@ -1,4 +1,3 @@
-
 import { apiRequest } from './api';
 import type {
   CreateOrderResponse,
@@ -8,8 +7,9 @@ import type {
 } from '../types/order';
 
 import type {
-  KhaltiInitiateResponse,
-  KhaltiVerificationResponse,
+  PaymentProvider,
+  PaymentInitiateResponse,
+  PaymentVerificationResponse,
 } from '../types/order';
 
 export async function createOrder(): Promise<CreateOrderResponse> {
@@ -49,20 +49,37 @@ export async function updateOrderStatus(
   });
 }
 
-export async function initiateKhaltiPayment(
-  orderId: number
-): Promise<KhaltiInitiateResponse> {
-  return apiRequest<KhaltiInitiateResponse>(
+export async function initiatePayment(
+  orderId: number,
+  provider: PaymentProvider
+): Promise<PaymentInitiateResponse> {
+  return apiRequest<PaymentInitiateResponse>(
     `/orders/${orderId}/pay`,
-    { method: 'POST' }
+    {
+      method: 'POST',
+      body: { provider },
+    }
   );
 }
 
 export async function verifyKhaltiPayment(
   orderId: number
-): Promise<KhaltiVerificationResponse> {
-  return apiRequest<KhaltiVerificationResponse>(
+): Promise<PaymentVerificationResponse> {
+  return apiRequest<PaymentVerificationResponse>(
     `/orders/${orderId}/verify-payment`,
     { method: 'POST' }
+  );
+}
+
+export async function verifyStripePayment(
+  orderId: number,
+  sessionId: string
+): Promise<PaymentVerificationResponse> {
+  return apiRequest<PaymentVerificationResponse>(
+    `/orders/${orderId}/verify-stripe-payment`,
+    {
+      method: 'POST',
+      body: { sessionId },
+    }
   );
 }

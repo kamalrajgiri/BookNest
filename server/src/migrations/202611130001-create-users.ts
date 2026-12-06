@@ -27,7 +27,7 @@ export async function up(queryInterface: QueryInterface): Promise<void> {
       unique: true,
     },
     role: {
-      type: DataTypes.ENUM('customer','admin'),
+      type: DataTypes.ENUM('customer', 'admin'),
       allowNull: false,
       defaultValue: 'customer',
     },

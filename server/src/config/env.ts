@@ -115,6 +115,61 @@ if (!['http:', 'https:'].includes(parsedClientUrl.protocol)) {
   throw new Error('CLIENT_URL must use HTTP or HTTPS.');
 }
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
+
+const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
+
+const smtpPort = getPositiveInteger(
+  process.env.SMTP_PORT,
+  465,
+  'SMTP_PORT'
+);
+
+const smtpSecureValue = process.env.SMTP_SECURE || 'true';
+
+if (!['true', 'false'].includes(smtpSecureValue)) {
+  throw new Error('SMTP_SECURE must be true or false.');
+}
+
+const smtpUser = getRequiredValue(
+  process.env.SMTP_USER,
+  'SMTP_USER'
+);
+
+const smtpPass = getRequiredValue(
+  process.env.SMTP_PASS,
+  'SMTP_PASS'
+);
+
+const smtpFrom = process.env.SMTP_FROM || smtpUser;
+
+
+function getRequiredValue(
+  value: string | undefined,
+  variableName: string
+): string {
+  if (!value || value.trim() === '') {
+    throw new Error(`${variableName} is required.`);
+  }
+
+  return value.trim();
+}
+
+const cloudinaryCloudName = getRequiredValue(
+  process.env.CLOUDINARY_CLOUD_NAME,
+  'CLOUDINARY_CLOUD_NAME'
+);
+
+const cloudinaryApiKey = getRequiredValue(
+  process.env.CLOUDINARY_API_KEY,
+  'CLOUDINARY_API_KEY'
+);
+
+const cloudinaryApiSecret = getRequiredValue(
+  process.env.CLOUDINARY_API_SECRET,
+  'CLOUDINARY_API_SECRET'
+);
+
 export const config = {
   port: getPositiveInteger(process.env.PORT, 5000, 'PORT'),
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -126,10 +181,13 @@ export const config = {
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   jwtRefreshExpiresIn,
   jwtRefreshExpiresInMs,
+  googleClientId,
 
   khaltiSecretKey: process.env.KHALTI_SECRET_KEY || '',
   khaltiBaseUrl: khaltiUrl.toString().replace(/\/$/, ''),
   clientUrl: parsedClientUrl.origin,
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
+  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
 
   database: {
     name: process.env.DB_NAME || 'booknest_db',
@@ -137,5 +195,18 @@ export const config = {
     password: process.env.DB_PASSWORD || '',
     host: process.env.DB_HOST || 'localhost',
     port: getPositiveInteger(process.env.DB_PORT, 3306, 'DB_PORT')
+  },
+  cloudinary: {
+    cloudName: cloudinaryCloudName,
+    apiKey: cloudinaryApiKey,
+    apiSecret: cloudinaryApiSecret,
+  },
+  smtp: {
+    host: smtpHost,
+    port: smtpPort,
+    secure: smtpSecureValue === 'true',
+    user: smtpUser,
+    pass: smtpPass,
+    from: smtpFrom,
   },
 };

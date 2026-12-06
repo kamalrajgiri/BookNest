@@ -1,4 +1,3 @@
-
 import { runMigrations, rollbackLastMigration } from "./runner.js";
 import { sequelize } from "../config/database.js";
 

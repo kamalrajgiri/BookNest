@@ -1,4 +1,3 @@
-
 import type { Request, Response } from 'express';
 
 import { sequelize } from '../config/database.js';
@@ -289,11 +288,11 @@ export async function getOrders(
         { model: Payment },
         ...(isAdmin
           ? [
-              {
-                model: User,
-                attributes: ['id', 'name', 'email']
-              }
-            ]
+            {
+              model: User,
+              attributes: ['id', 'name', 'email']
+            }
+          ]
           : [])
       ],
       order: [['createdAt', 'DESC']]
@@ -350,11 +349,11 @@ export async function getOrderById(
         { model: Payment },
         ...(isAdmin
           ? [
-              {
-                model: User,
-                attributes: ['id', 'name', 'email']
-              }
-            ]
+            {
+              model: User,
+              attributes: ['id', 'name', 'email']
+            }
+          ]
           : [])
       ]
     });
@@ -381,6 +380,7 @@ export async function getOrderById(
 }
 
 // PATCH /api/orders/:id/cancel
+
 export async function cancelOrder(
   req: Request,
   res: Response
@@ -422,6 +422,25 @@ export async function cancelOrder(
           );
         }
 
+        // Check payment before restoring stock.
+        const payment = await Payment.findOne({
+          where: { orderId },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+
+        // Do not cancel while an external payment session
+        // could still be completed.
+        if (
+          payment?.status === 'pending' &&
+          (payment.pidx || payment.stripeSessionId)
+        ) {
+          throw new HttpError(
+            409,
+            'A payment session is still associated with this order. Verify its payment status before cancelling.'
+          );
+        }
+
         const orderItems = await OrderItem.findAll({
           where: { orderId },
           order: [['bookId', 'ASC']],
@@ -451,12 +470,6 @@ export async function cancelOrder(
           { status: 'cancelled' },
           { transaction }
         );
-
-        const payment = await Payment.findOne({
-          where: { orderId },
-          transaction,
-          lock: transaction.LOCK.UPDATE
-        });
 
         if (payment && payment.status === 'pending') {
           await payment.update(
@@ -497,7 +510,7 @@ export async function updateOrderStatus(
     return;
   }
 
- const allowedTransitions: Record<string, readonly AdminUpdatableOrderStatus[]> = {
+  const allowedTransitions: Record<string, readonly AdminUpdatableOrderStatus[]> = {
     paid: ['processing'],
     processing: ['shipped'],
     shipped: ['delivered']

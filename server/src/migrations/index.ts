@@ -67,6 +67,37 @@ import {
   down as removePaymentSessionDetails,
 } from './202611160001-add-payment-session-details.js';
 
+import {
+  up as addBookCoverFields,
+  down as removeBookCoverFields,
+} from './202611160002-add-book-cover-fields.js';
+
+
+import {
+  up as addStripeCheckoutToPayments,
+  down as removeStripeCheckoutFromPayments,
+} from './202611200001-add-stripe-checkout-to-payments.js';
+
+import {
+  up as addPaymentProviderSelection,
+  down as removePaymentProviderSelection,
+} from './202611200002-add-payment-provider-selection.js';
+
+import {
+  up as createPaymentAttempts,
+  down as dropPaymentAttempts,
+} from './202611210001-create-payment-attempts.js';
+
+import {
+  up as addEmailVerification,
+  down as removeEmailVerification,
+} from './202612060001-add-email-verification.js';
+
+import {
+  up as backfillPaymentAttempts,
+  down as removeBackfilledPaymentAttempts,
+} from './202611210002-backfill-payment-attempts.js';
+
 export const migrations = [
   {
     name: "202611120001-create-books",
@@ -129,13 +160,43 @@ export const migrations = [
     down: dropNotifications,
   },
   {
-  name: '202611150001-add-pidx-to-payments',
-  up: addPidxToPayments,
-  down: removePidxFromPayments,
-},
-{
-  name: '202611160001-add-payment-session-details',
-  up: addPaymentSessionDetails,
-  down: removePaymentSessionDetails,
-},
+    name: '202611150001-add-pidx-to-payments',
+    up: addPidxToPayments,
+    down: removePidxFromPayments,
+  },
+  {
+    name: '202611160001-add-payment-session-details',
+    up: addPaymentSessionDetails,
+    down: removePaymentSessionDetails,
+  },
+  {
+    name: '202611160002-add-book-cover-fields',
+    up: addBookCoverFields,
+    down: removeBookCoverFields,
+  },
+  {
+    name: '202611200001-add-stripe-checkout-to-payments',
+    up: addStripeCheckoutToPayments,
+    down: removeStripeCheckoutFromPayments,
+  },
+  {
+    name: '202611200002-add-payment-provider-selection',
+    up: addPaymentProviderSelection,
+    down: removePaymentProviderSelection,
+  },
+  {
+    name: '202611210001-create-payment-attempts',
+    up: createPaymentAttempts,
+    down: dropPaymentAttempts,
+  },
+  {
+    name: '202611210002-backfill-payment-attempts',
+    up: backfillPaymentAttempts,
+    down: removeBackfilledPaymentAttempts,
+  },
+  {
+    name: '202612060001-add-email-verification',
+    up: addEmailVerification,
+    down: removeEmailVerification,
+  },
 ];

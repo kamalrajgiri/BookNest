@@ -1,0 +1,161 @@
+.app-loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-background, #f8f6f1);
+  color: var(--color-text, #252b35);
+}
+
+.app-loading__content {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: app-loading-appear 0.5s ease both;
+}
+
+.app-loading__book {
+  position: relative;
+  width: 58px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 22px;
+  perspective: 120px;
+}
+
+.app-loading__book-page {
+  width: 23px;
+  height: 34px;
+  border: 2px solid var(--color-primary, #a65d45);
+  background: #fffdf9;
+}
+
+.app-loading__book-page:first-child {
+  border-radius: 5px 2px 2px 5px;
+  border-right-width: 1px;
+  transform-origin: right center;
+  animation: app-loading-page-left 1.6s ease-in-out infinite;
+}
+
+.app-loading__book-page:last-child {
+  border-radius: 2px 5px 5px 2px;
+  border-left-width: 1px;
+  transform-origin: left center;
+  animation: app-loading-page-right 1.6s ease-in-out infinite;
+}
+
+.app-loading__brand {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  color: var(--color-text, #252b35);
+}
+
+.app-loading__message {
+  margin: 12px 0 25px;
+  color: var(--color-text-muted, #77736d);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.app-loading__indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.app-loading__indicator span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-primary, #a65d45);
+  animation: app-loading-dot 1.2s ease-in-out infinite;
+}
+
+.app-loading__indicator span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.app-loading__indicator span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.app-loading__caption {
+  margin: 13px 0 0;
+  color: var(--color-text-muted, #88837b);
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+@keyframes app-loading-dot {
+  0%, 60%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes app-loading-page-left {
+  0%, 100% {
+    transform: rotateY(0);
+  }
+
+  50% {
+    transform: rotateY(-18deg);
+  }
+}
+
+@keyframes app-loading-page-right {
+  0%, 100% {
+    transform: rotateY(0);
+  }
+
+  50% {
+    transform: rotateY(18deg);
+  }
+}
+
+@keyframes app-loading-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .app-loading__brand {
+    font-size: 28px;
+  }
+
+  .app-loading__message {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loading__content,
+  .app-loading__book-page,
+  .app-loading__indicator span {
+    animation: none;
+  }
+}

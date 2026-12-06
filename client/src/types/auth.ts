@@ -16,6 +16,11 @@ export interface AuthResponse {
 export interface RegisterResponse {
   message: string;
   user: User;
+  requiresVerification: boolean;
+}
+
+export interface EmailVerificationResponse {
+  message: string;
 }
 
 export interface LogoutResponse {

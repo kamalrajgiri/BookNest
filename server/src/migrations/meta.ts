@@ -1,4 +1,3 @@
-
 import { DataTypes, type QueryInterface } from "sequelize";
 
 export async function ensureMetaTable(
