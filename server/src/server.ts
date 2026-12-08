@@ -15,8 +15,8 @@ async function startServer() {
     startEmailVerificationCleanup();
 
     // Uncomment for production 
-    // await sequelize.sync({ alter: true });
-    // console.log('[server]: Database models synchronized.');
+    await sequelize.sync({ alter: true });
+    console.log('[server]: Database models synchronized.');
 
     app.listen(PORT, () => {
       console.log(`[server]: Server is running in ${config.nodeEnv} mode at http://localhost:${PORT}`);
