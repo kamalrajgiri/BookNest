@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -6,51 +5,30 @@ import {
   ClipboardList,
   Package,
 } from 'lucide-react';
-
-import { getOrders } from '../services/orderService';
-import type { Order } from '../types/order';
+import { useGetOrdersQuery } from '../services/orderApi';
 
 function formatStatus(status: string) {
   return status.replace(/_/g, ' ');
 }
 
 function Orders() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const {
+  data: ordersResponse,
+  isLoading: loading,
+  error: queryError,
+} = useGetOrdersQuery();
 
-  useEffect(() => {
-    let isActive = true;
+const orders = ordersResponse?.data ?? [];
 
-    async function loadOrders() {
-      try {
-        const response = await getOrders();
-
-        if (isActive) {
-          setOrders(response.data);
-          setError(null);
-        }
-      } catch (err) {
-        if (isActive) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load your orders.'
-          );
-        }
-      } finally {
-        if (isActive) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadOrders();
-
-    return () => {
-      isActive = false;
-    };
-  }, []);
+const error = queryError
+  ? 'data' in queryError
+    ? typeof queryError.data === 'object' &&
+      queryError.data !== null &&
+      'message' in queryError.data
+      ? String(queryError.data.message)
+      : 'Unable to load your orders.'
+    : queryError.message ?? 'Unable to load your orders.'
+  : null;
 
   if (loading) {
     return (

@@ -27,8 +27,8 @@ import Orders from './pages/Orders';
 import PaymentReturn from './pages/PaymentReturn';
 import AdminDashboard from './pages/AdminDashboard';
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { fetchWishlist } from './features/wishlist/wishlistSlice';
 import VerifyEmail from './pages/VerifyEmail';
+import { useGetWishlistQuery } from './services/wishlistApi';
 
 function NotificationsPage() {
   return <>
@@ -47,13 +47,9 @@ function AppContent() {
     dispatch(initializeAuth());
   }, [dispatch]);
 
-
-  useEffect(() => {
-    if (status === 'authenticated' && user?.role === 'customer') {
-      dispatch(fetchWishlist());
-    }
-
-  }, [status, user?.role, dispatch]);
+  useGetWishlistQuery(undefined, {
+    skip: status !== 'authenticated' || user?.role !== 'customer',
+  });
   if (status === 'idle' || status === 'loading') {
     return <AppLoadingScreen />;
   }

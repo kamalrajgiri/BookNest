@@ -1,40 +1,56 @@
-import { useEffect } from 'react';
+
 import { Link } from 'react-router-dom';
 import { BookOpen, Heart, Trash2 } from 'lucide-react';
 
 import {
-  clearCustomerWishlist,
-  fetchWishlist,
-  removeItemFromWishlist,
-} from '../features/wishlist/wishlistSlice';
+  useGetWishlistQuery,
+  useRemoveWishlistItemMutation,
+  useClearWishlistMutation,
+} from '../services/wishlistApi';
 import { useUI } from '../context/ui-context';
 
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-
 function Wishlist() {
-  const dispatch = useAppDispatch();
   const { confirm, notify } = useUI();
 
-  const { wishlist, status, mutationStatus, error } = useAppSelector(
-    (state) => state.wishlist
-  );
+  const {
+    data: wishlist,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useGetWishlistQuery();
+
+  const [removeWishlistItem, { isLoading: isRemoving }] =
+    useRemoveWishlistItemMutation();
+  const [clearWishlist, { isLoading: isClearing }] =
+    useClearWishlistMutation();
 
   const items = wishlist?.WishlistItems ?? [];
-  const isMutating = mutationStatus === 'loading';
+  const isMutating = isRemoving || isClearing;
 
-  useEffect(() => {
-    void dispatch(fetchWishlist());
-  }, [dispatch]);
+  const getErrorMessage = (err: unknown, fallback: string): string => {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'data' in err &&
+      typeof err.data === 'object' &&
+      err.data !== null &&
+      'message' in err.data &&
+      typeof err.data.message === 'string'
+    ) {
+      return err.data.message;
+    }
+
+    return err instanceof Error ? err.message : fallback;
+  };
 
   async function handleRemove(itemId: number) {
     try {
-      await dispatch(removeItemFromWishlist(itemId)).unwrap();
+      await removeWishlistItem(itemId).unwrap();
       notify.success('Book removed from your wishlist.');
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : 'Unable to remove book from wishlist.'
+        getErrorMessage(err, 'Unable to remove book from wishlist.')
       );
     }
   }
@@ -54,16 +70,16 @@ function Wishlist() {
     if (!confirmed) return;
 
     try {
-      await dispatch(clearCustomerWishlist()).unwrap();
+      await clearWishlist().unwrap();
       notify.success('Your wishlist has been cleared.');
     } catch (err) {
       notify.error(
-        err instanceof Error ? err.message : 'Unable to clear your wishlist.'
+        getErrorMessage(err, 'Unable to clear your wishlist.')
       );
     }
   }
 
-  if (status === 'loading') {
+  if (isLoading) {
     return (
       <main className="shopping-page">
         <div className="shopping-state">
@@ -74,17 +90,19 @@ function Wishlist() {
     );
   }
 
-  if (status === 'failed' && !wishlist) {
+  if (isError && !wishlist) {
     return (
       <main className="shopping-page">
         <div className="shopping-state">
           <Heart size={38} />
           <h1>Unable to load your wishlist</h1>
-          <p role="alert">{error ?? 'Something went wrong. Please try again.'}</p>
+          <p role="alert">
+            {getErrorMessage(error, 'Something went wrong. Please try again.')}
+          </p>
           <button
             type="button"
             className="shopping-button shopping-button--primary"
-            onClick={() => void dispatch(fetchWishlist())}
+            onClick={() => void refetch()}
           >
             Try again
           </button>
@@ -111,8 +129,10 @@ function Wishlist() {
           </Link>
         </div>
 
-        {error && (
-          <p className="shopping-alert" role="alert">{error}</p>
+        {isError && (
+          <p className="shopping-alert" role="alert">
+            {getErrorMessage(error, 'Unable to refresh your wishlist.')}
+          </p>
         )}
 
         {items.length === 0 ? (
@@ -141,7 +161,7 @@ function Wishlist() {
                 type="button"
                 className="shopping-text-button shopping-text-button--danger"
                 disabled={isMutating}
-                onClick={handleClear}
+                onClick={() => void handleClear()}
               >
                 <Trash2 size={15} />
                 Clear wishlist
@@ -169,7 +189,7 @@ function Wishlist() {
                           type="button"
                           className="shopping-text-button shopping-text-button--danger"
                           disabled={isMutating}
-                          onClick={() => handleRemove(item.id)}
+                          onClick={() => void handleRemove(item.id)}
                         >
                           <Trash2 size={15} />
                           Remove from wishlist
@@ -256,16 +276,6 @@ function Wishlist() {
                         >
                           View book
                         </Link>
-
-                        {/* <button
-                          type="button"
-                          className="wishlist-card__remove"
-                          aria-label={`Remove ${book.title} from wishlist`}
-                          disabled={isMutating}
-                          onClick={() => handleRemove(item.id)}
-                        >
-                          <Trash2 size={17} />
-                        </button> */}
                       </div>
                     </div>
                   </article>

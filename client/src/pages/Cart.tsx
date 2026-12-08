@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -9,54 +10,81 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useUI } from '../context/ui-context';
-
 import {
-  changeCartItemQuantity,
-  clearCustomerCart,
-  fetchCart,
-  removeItemFromCart,
-} from '../features/cart/cartSlice';
-
-import { createOrder } from '../services/orderService';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+  useGetCartQuery,
+  useUpdateCartItemMutation,
+  useRemoveCartItemMutation,
+  useClearCartMutation,
+} from '../services/cartApi';
+import { useCreateOrderMutation } from '../services/orderApi';
 
 function Cart() {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { confirm, notify } = useUI();
+  const [createOrder] = useCreateOrderMutation();
 
-  const { cart, status, mutationStatus, error } = useAppSelector(
-    (state) => state.cart
-  );
+  const {
+    data: cart,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useGetCartQuery();
+
+  const [updateCartItem, { isLoading: isUpdating }] =
+    useUpdateCartItemMutation();
+  const [removeCartItem, { isLoading: isRemoving }] =
+    useRemoveCartItemMutation();
+  const [clearCart, { isLoading: isClearing }] =
+    useClearCartMutation();
 
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const items = cart?.CartItems ?? [];
-  const isMutating = mutationStatus === 'loading';
+  const isMutating = isUpdating || isRemoving || isClearing;
   const isBusy = isMutating || isCheckingOut;
 
-  useEffect(() => {
-    void dispatch(fetchCart());
-  }, [dispatch]);
+  const getErrorMessage = (err: unknown, fallback: string): string => {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'data' in err &&
+      typeof err.data === 'object' &&
+      err.data !== null &&
+      'message' in err.data &&
+      typeof err.data.message === 'string'
+    ) {
+      return err.data.message;
+    }
+
+    return err instanceof Error ? err.message : fallback;
+  };
 
   const total = items.reduce(
     (sum, item) => sum + Number(item.Book.price) * item.quantity,
     0
   );
 
-  function handleQuantityChange(itemId: number, quantity: number) {
-    if (quantity < 1) return;
-    void dispatch(changeCartItemQuantity({ itemId, quantity }));
+  async function handleQuantityChange(itemId: number, quantity: number) {
+    if (quantity < 1 || isBusy) return;
+
+    try {
+      await updateCartItem({ itemId, quantity }).unwrap();
+    } catch (err) {
+      notify.error(
+        getErrorMessage(err, 'Unable to update cart quantity.')
+      );
+    }
   }
 
   async function handleRemove(itemId: number) {
     try {
-      await dispatch(removeItemFromCart(itemId)).unwrap();
+      await removeCartItem(itemId).unwrap();
       notify.success('Book removed from your cart.');
     } catch (err) {
       notify.error(
-        err instanceof Error ? err.message : 'Unable to remove book from cart.'
+        getErrorMessage(err, 'Unable to remove book from cart.')
       );
     }
   }
@@ -76,11 +104,11 @@ function Cart() {
     if (!confirmed) return;
 
     try {
-      await dispatch(clearCustomerCart()).unwrap();
+      await clearCart().unwrap();
       notify.success('Your cart has been cleared.');
     } catch (err) {
       notify.error(
-        err instanceof Error ? err.message : 'Unable to clear your cart.'
+        getErrorMessage(err, 'Unable to clear your cart.')
       );
     }
   }
@@ -92,7 +120,7 @@ function Cart() {
     setCheckoutError(null);
 
     try {
-      const response = await createOrder();
+      const response = await createOrder().unwrap();
 
       navigate(`/orders/${response.data.id}`, {
         state: { createdOrder: response.data },
@@ -108,7 +136,7 @@ function Cart() {
     }
   }
 
-  if (status === 'loading') {
+  if (isLoading) {
     return (
       <main className="shopping-page">
         <div className="shopping-state">
@@ -119,17 +147,19 @@ function Cart() {
     );
   }
 
-  if (status === 'failed' && !cart) {
+  if (isError && !cart) {
     return (
       <main className="shopping-page">
         <div className="shopping-state">
           <ShoppingBag size={38} />
           <h1>Unable to load your cart</h1>
-          <p role="alert">{error ?? 'Something went wrong. Please try again.'}</p>
+          <p role="alert">
+            {getErrorMessage(error, 'Something went wrong. Please try again.')}
+          </p>
           <button
             type="button"
             className="shopping-button shopping-button--primary"
-            onClick={() => void dispatch(fetchCart())}
+            onClick={() => void refetch()}
           >
             Try again
           </button>
@@ -156,8 +186,10 @@ function Cart() {
           </Link>
         </div>
 
-        {error && (
-          <p className="shopping-alert" role="alert">{error}</p>
+        {isError && (
+          <p className="shopping-alert" role="alert">
+            {getErrorMessage(error, 'Unable to refresh your cart.')}
+          </p>
         )}
 
         {checkoutError && (
@@ -243,7 +275,7 @@ function Cart() {
                           className="cart-item__remove"
                           aria-label={`Remove ${book.title} from cart`}
                           disabled={isBusy}
-                          onClick={() => handleRemove(item.id)}
+                          onClick={() => void handleRemove(item.id)}
                         >
                           <Trash2 size={17} />
                         </button>
@@ -256,7 +288,7 @@ function Cart() {
                             aria-label={`Decrease quantity of ${book.title}`}
                             disabled={isBusy || item.quantity <= 1}
                             onClick={() =>
-                              handleQuantityChange(item.id, item.quantity - 1)
+                              void handleQuantityChange(item.id, item.quantity - 1)
                             }
                           >
                             <Minus size={14} />
@@ -269,7 +301,7 @@ function Cart() {
                             aria-label={`Increase quantity of ${book.title}`}
                             disabled={isBusy || item.quantity >= book.stock}
                             onClick={() =>
-                              handleQuantityChange(item.id, item.quantity + 1)
+                              void handleQuantityChange(item.id, item.quantity + 1)
                             }
                           >
                             <Plus size={14} />

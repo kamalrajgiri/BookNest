@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Star, Heart } from 'lucide-react';
 
-import { addItemToWishlist, removeItemFromWishlist } from '../../features/wishlist/wishlistSlice';
+import {
+  useGetWishlistQuery,
+  useAddWishlistItemMutation,
+  useRemoveWishlistItemMutation,
+} from '../../services/wishlistApi';
 import { useUI } from '../../context/ui-context';
-import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { useAppSelector } from '../../store/hooks';
 import type { Book } from '../../types/book';
 import BookCover from './BookCover';
 
@@ -15,18 +19,23 @@ interface BookCardProps {
 function BookCard({ book }: BookCardProps) {
   const isAvailable = book.stock > 0;
 
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { notify } = useUI();
 
   const [isWishlistPending, setIsWishlistPending] = useState(false);
 
   const { user, status: authStatus } = useAppSelector((state) => state.auth);
-  const wishlistItems = useAppSelector(
-    (state) => state.wishlist.wishlist?.WishlistItems ?? []
-  );
 
   const isAdmin = user?.role === 'admin';
+
+  const { data: wishlist } = useGetWishlistQuery(undefined, {
+    skip: authStatus !== 'authenticated' || isAdmin,
+  });
+
+  const [addWishlistItem] = useAddWishlistItemMutation();
+  const [removeWishlistItem] = useRemoveWishlistItemMutation();
+
+  const wishlistItems = wishlist?.WishlistItems ?? [];
   const wishlistItem = wishlistItems.find((item) => item.bookId === book.id);
   const isWishlisted = Boolean(wishlistItem);
 
@@ -39,6 +48,7 @@ function BookCard({ book }: BookCardProps) {
         state: {
           pendingAction: 'wishlist',
           bookId: book.id,
+          book,
           from: { pathname: `/books/${book.id}` },
         },
       });
@@ -49,10 +59,10 @@ function BookCard({ book }: BookCardProps) {
 
     try {
       if (wishlistItem) {
-        await dispatch(removeItemFromWishlist(wishlistItem.id)).unwrap();
+        await removeWishlistItem(wishlistItem.id).unwrap();
         notify.success('Book removed from your wishlist.');
       } else {
-        await dispatch(addItemToWishlist(book.id)).unwrap();
+        await addWishlistItem({ bookId: book.id, book }).unwrap();
         notify.success('Book added to your wishlist.');
       }
     } catch (err) {
