@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import {
   Search,
@@ -9,67 +10,58 @@ import {
 } from 'lucide-react';
 
 import BookCard from '../components/books/BookCard';
-import { getBooks } from '../services/bookService';
-import type { Book, BookPagination } from '../types/book';
+import { useGetBooksQuery } from '../services/bookApi';
 
 function Books() {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [pagination, setPagination] =
-    useState<BookPagination | null>(null);
-
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [minPrice, setMinPrice] = useState('');
+  const [debouncedMinPrice, setDebouncedMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState('');
+
   const [minRating, setMinRating] = useState('');
-
   const [page, setPage] = useState(1);
-  const [retryCount, setRetryCount] = useState(0);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
+    const timeoutId = setTimeout(() => {
+      setDebouncedSearch(search);
+      setDebouncedMinPrice(minPrice)
+      setDebouncedMaxPrice(maxPrice);
+    }, 1000);
 
-    async function fetchBooks() {
-      try {
-        setLoading(true);
-        setError(null);
+    return () => clearTimeout(timeoutId);
+  }, [search, minPrice, maxPrice]);
 
-        const response = await getBooks({
-          search,
-          minPrice: minPrice === '' ? undefined : Number(minPrice),
-          maxPrice: maxPrice === '' ? undefined : Number(maxPrice),
-          minRating: minRating === '' ? undefined : Number(minRating),
-          page,
-          limit: 10,
-        });
+  const {
+    data: response,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetBooksQuery({
+    search: debouncedSearch,
+    minPrice: debouncedMinPrice === '' ? undefined : Number(debouncedMinPrice),
+    maxPrice: debouncedMaxPrice === '' ? undefined : Number(debouncedMaxPrice),
+    minRating: minRating === '' ? undefined : Number(minRating),
+    page,
+    limit: 10,
+  });
 
-        if (isMounted) {
-          setBooks(response.data);
-          setPagination(response.pagination);
-        }
-      } catch (err) {
-        if (isMounted) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load books.'
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    }
+  const books = response?.data ?? [];
+  const pagination = response?.pagination ?? null;
 
-    void fetchBooks();
+  const loading = isLoading || (isFetching && !response);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [search, minPrice, maxPrice, minRating, page, retryCount]);
+  const errorMessage =
+    error && 'data' in error
+      ? typeof error.data === 'object' &&
+        error.data !== null &&
+        'message' in error.data &&
+        typeof error.data.message === 'string'
+        ? error.data.message
+        : 'Unable to load books.'
+      : 'Unable to load books.';
 
   function handleFilterChange(
     setter: (value: string) => void,
@@ -81,8 +73,12 @@ function Books() {
 
   function clearFilters() {
     setSearch('');
+    setDebouncedSearch('');
     setMinPrice('');
+    setDebouncedMinPrice('');
     setMaxPrice('');
+      setDebouncedMaxPrice('');
+
     setMinRating('');
     setPage(1);
   }
@@ -209,23 +205,25 @@ function Books() {
               <option value="5">5 stars</option>
             </select>
           </div>
-
         </aside>
 
         <section className="books-results" aria-label="Book results">
           <div className="books-results__heading">
             <div>
-              <h2>Our Collection</h2>
-
               {!loading && !error && (
-                <p>
-                  {pagination?.totalBooks ?? books.length}{' '}
-                  {(pagination?.totalBooks ?? books.length) === 1
-                    ? 'book'
-                    : 'books'}{' '}
-                  found
-                </p>
+                <>
+                  <h2>Our Collection</h2>
+                  <p>
+                    {pagination?.totalBooks ?? books.length}{' '}
+                    {(pagination?.totalBooks ?? books.length) === 1
+                      ? 'book'
+                      : 'books'}{' '}
+                    found
+                  </p>
+                </>
               )}
+
+              {(loading || error) && <h2>Our Collection</h2>}
             </div>
 
             {hasActiveFilters && (
@@ -250,14 +248,12 @@ function Books() {
             <div className="books-state books-state--error" role="alert">
               <BookOpen size={30} />
               <h3>We couldn't load the books</h3>
-              <p>{error}</p>
+              <p>{errorMessage}</p>
 
               <button
                 type="button"
                 className="books-state__button"
-                onClick={() =>
-                  setRetryCount((current) => current + 1)
-                }
+                onClick={() => refetch()}
               >
                 Try again
               </button>
