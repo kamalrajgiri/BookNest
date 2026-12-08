@@ -29,6 +29,7 @@
     "multer": "^2.5.0",
     "mysql2": "^3.24.6",
     "nodemailer": "^10.6.3",
+    "resend": "^6.42.0",
     "sequelize": "^6.37.8",
     "stripe": "^23.2.0"
   },

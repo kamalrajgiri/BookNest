@@ -1,25 +1,14 @@
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import { config } from '../config/env.js';
 
-const transporter = nodemailer.createTransport({
-  host: config.smtp.host,
-  port: config.smtp.port,
-  secure: config.smtp.secure,
-  auth: {
-    user: config.smtp.user,
-    pass: config.smtp.pass,
-  },
-});
+const resend = new Resend(config.resend.apiKey);
 
 export async function sendVerificationEmail(
   email: string,
   code: string
 ): Promise<void> {
-  await transporter.sendMail({
-    from: {
-      name: 'BookNest',
-      address: config.smtp.from,
-    },
+  const { error } = await resend.emails.send({
+    from: `BookNest <${config.resend.from}>`,
     to: email,
     subject: 'Verify your BookNest account',
     text: `Your BookNest verification code is ${code}. It expires in 10 minutes.`,
@@ -33,4 +22,8 @@ export async function sendVerificationEmail(
       </div>
     `,
   });
+
+  if (error) {
+    throw new Error(`Resend error: ${error.message}`);
+  }
 }

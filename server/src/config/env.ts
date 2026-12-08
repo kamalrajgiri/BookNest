@@ -117,31 +117,8 @@ if (!['http:', 'https:'].includes(parsedClientUrl.protocol)) {
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
 
-const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-
-const smtpPort = getPositiveInteger(
-  process.env.SMTP_PORT,
-  465,
-  'SMTP_PORT'
-);
-
-const smtpSecureValue = process.env.SMTP_SECURE || 'true';
-
-if (!['true', 'false'].includes(smtpSecureValue)) {
-  throw new Error('SMTP_SECURE must be true or false.');
-}
-
-const smtpUser = getRequiredValue(
-  process.env.SMTP_USER,
-  'SMTP_USER'
-);
-
-const smtpPass = getRequiredValue(
-  process.env.SMTP_PASS,
-  'SMTP_PASS'
-);
-
-const smtpFrom = process.env.SMTP_FROM || smtpUser;
+const resendApiKey = getRequiredValue(process.env.RESEND_API_KEY, 'RESEND_API_KEY');
+const resendFrom = getRequiredValue(process.env.RESEND_FROM, 'RESEND_FROM');
 
 
 function getRequiredValue(
@@ -201,12 +178,5 @@ export const config = {
     apiKey: cloudinaryApiKey,
     apiSecret: cloudinaryApiSecret,
   },
-  smtp: {
-    host: smtpHost,
-    port: smtpPort,
-    secure: smtpSecureValue === 'true',
-    user: smtpUser,
-    pass: smtpPass,
-    from: smtpFrom,
-  },
+resend: { apiKey: resendApiKey, from: resendFrom },
 };
