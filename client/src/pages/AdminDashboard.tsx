@@ -22,27 +22,27 @@ import {
   X,
 } from 'lucide-react';
 
+import type { BookInput } from '../services/bookService';
 import {
-  createBook,
-  deleteBook,
-  getBooks,
-  updateBook,
-  uploadBookCover,
-  removeBookCover,
-  type BookInput,
-} from '../services/bookService';
+  useGetBooksQuery,
+  useCreateBookMutation,
+  useUpdateBookMutation,
+  useDeleteBookMutation,
+  useUploadBookCoverMutation,
+  useRemoveBookCoverMutation,
+} from '../services/bookApi';
 
 import BookCover from '../components/books/BookCover';
 
 import {
-  getOrders,
-  updateOrderStatus,
-} from '../services/orderService';
+  useGetOrdersQuery,
+  useUpdateOrderStatusMutation,
+} from '../services/orderApi';
 
 import { useUI } from '../context/ui-context';
 
 import type { Book } from '../types/book';
-import type { Order, OrderStatus } from '../types/order';
+import type { OrderStatus } from '../types/order';
 
 const emptyForm: BookInput = {
   title: '',
@@ -59,12 +59,63 @@ const ALLOWED_COVER_TYPES = [
   'image/png',
   'image/webp',
 ];
+function getRequestErrorMessage(
+  error: unknown,
+  fallback: string,
+): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
 
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'data' in error
+  ) {
+    const data = error.data;
+
+    if (typeof data === 'object' && data !== null) {
+      if ('message' in data && typeof data.message === 'string') {
+        return data.message;
+      }
+
+      if (
+        'error' in data &&
+        typeof data.error === 'object' &&
+        data.error !== null &&
+        'message' in data.error &&
+        typeof data.error.message === 'string'
+      ) {
+        return data.error.message;
+      }
+    }
+  }
+
+  return fallback;
+}
 function AdminDashboard() {
   const { confirm, notify } = useUI();
+  const {
+    data: booksResponse,
+    isLoading: booksLoading,
+    refetch: refetchBooks,
+  } = useGetBooksQuery({ limit: 100 });
+  const {
+  data: ordersResponse,
+  isLoading: ordersLoading,
+  refetch: refetchOrders,
+} = useGetOrdersQuery();
 
-  const [books, setBooks] = useState<Book[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+const orders = ordersResponse?.data ?? [];
+
+const [updateOrderStatusMutation] =
+  useUpdateOrderStatusMutation();
+  const [createBookMutation] = useCreateBookMutation();
+  const [updateBookMutation] = useUpdateBookMutation();
+  const [deleteBookMutation] = useDeleteBookMutation();
+  const [uploadBookCoverMutation] = useUploadBookCoverMutation();
+  const [removeBookCoverMutation] = useRemoveBookCoverMutation();
+  const books = booksResponse?.data ?? [];
 
   const [form, setForm] = useState<BookInput>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -91,66 +142,26 @@ function AdminDashboard() {
     };
   }, []);
 
-  // Fetch dashboard data for manual refresh and after mutations.
   const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
 
-      const [booksResponse, ordersResponse] = await Promise.all([
-        getBooks({ limit: 100 }),
-        getOrders(),
-      ]);
-
-      setBooks(booksResponse.data);
-      setOrders(ordersResponse.data);
+    await Promise.all([
+      refetchBooks().unwrap(),
+      refetchOrders().unwrap(),
+    ]);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to load admin dashboard.',
+        getRequestErrorMessage(
+          err,
+          'Failed to load admin dashboard.',
+        ),
       );
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  // Initial dashboard loading.
-  useEffect(() => {
-    let cancelled = false;
-
-    async function initializeDashboard() {
-      try {
-        const [booksResponse, ordersResponse] = await Promise.all([
-          getBooks({ limit: 100 }),
-          getOrders(),
-        ]);
-
-        if (cancelled) return;
-
-        setBooks(booksResponse.data);
-        setOrders(ordersResponse.data);
-      } catch (err) {
-        if (cancelled) return;
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load admin dashboard.',
-        );
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void initializeDashboard();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [refetchBooks, refetchOrders]);
 
   const editingBook = books.find((book) => book.id === editingId);
 
@@ -267,14 +278,23 @@ function AdminDashboard() {
       setSaving(true);
       setError('');
 
-      const wasEditing = editingId !== null;
+      const currentEditingId = editingId;
+      const wasEditing = currentEditingId !== null;
 
-      const savedBook = wasEditing
-        ? await updateBook(editingId, form)
-        : await createBook(form);
+      const savedBook =
+        currentEditingId !== null
+          ? await updateBookMutation({
+            id: currentEditingId,
+            data: form,
+          }).unwrap()
+          : await createBookMutation(form).unwrap();
 
+      // Update the dashboard immediately from the mutation response.
       if (selectedCover) {
-        await uploadBookCover(savedBook.id, selectedCover);
+        await uploadBookCoverMutation({
+          id: savedBook.id,
+          file: selectedCover,
+        }).unwrap();
       }
 
       notify.success(
@@ -284,15 +304,10 @@ function AdminDashboard() {
       );
 
       resetForm();
-      await loadDashboard();
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : 'Unable to save book.',
+        getRequestErrorMessage(err, 'Unable to save book.'),
       );
-
-      await loadDashboard();
     } finally {
       setSaving(false);
     }
@@ -313,7 +328,7 @@ function AdminDashboard() {
     try {
       setError('');
 
-      await deleteBook(book.id);
+      await deleteBookMutation(book.id).unwrap();
 
       if (editingId === book.id) {
         resetForm();
@@ -321,12 +336,9 @@ function AdminDashboard() {
 
       notify.success('Book deleted from the catalogue.');
 
-      await loadDashboard();
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : 'Unable to delete book.',
+        getRequestErrorMessage(err, 'Unable to delete book.'),
       );
     }
   }
@@ -350,18 +362,13 @@ function AdminDashboard() {
       setCoverSaving(true);
       setError('');
 
-      await removeBookCover(editingId);
-
+      await removeBookCoverMutation(editingId).unwrap();
       clearCoverPreview();
 
       notify.success('Book cover removed successfully.');
-
-      await loadDashboard();
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : 'Unable to remove book cover.',
+        getRequestErrorMessage(err, 'Unable to remove book cover.'),
       );
     } finally {
       setCoverSaving(false);
@@ -377,16 +384,15 @@ function AdminDashboard() {
       setUpdatingOrderId(orderId);
       setError('');
 
-      await updateOrderStatus(orderId, status);
+await updateOrderStatusMutation({
+  orderId,
+  status,
+}).unwrap();
 
-      notify.success(`Order #${orderId} updated to ${status}.`);
-
-      await loadDashboard();
+notify.success(`Order #${orderId} updated to ${status}.`);
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : 'Unable to update order.',
+        getRequestErrorMessage(err, 'Unable to update order.'),
       );
     } finally {
       setUpdatingOrderId(null);
@@ -413,7 +419,11 @@ function AdminDashboard() {
     return new Date(value).toLocaleString();
   }
 
-  if (loading && books.length === 0 && orders.length === 0) {
+  if (
+    (loading || booksLoading || ordersLoading) &&
+    books.length === 0 &&
+    orders.length === 0
+  ) {
     return (
       <main className="admin-dashboard admin-dashboard--loading">
         <div className="admin-loading">
@@ -441,11 +451,11 @@ function AdminDashboard() {
             type="button"
             className="admin-refresh-button"
             onClick={() => void loadDashboard()}
-            disabled={loading}
+            disabled={loading || booksLoading}
           >
             <RefreshCw
               size={17}
-              className={loading ? 'admin-spin' : ''}
+              className={loading || booksLoading ? 'admin-spin' : ''}
             />
             Refresh
           </button>
@@ -931,5 +941,4 @@ function AdminDashboard() {
     </main>
   );
 }
-
 export default AdminDashboard;

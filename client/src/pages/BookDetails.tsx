@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -14,25 +15,23 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+
 import { useUI } from '../context/ui-context';
-
-import { addItemToCart } from '../features/cart/cartSlice';
-import { getBookById } from '../services/bookService';
 import {
-  createReview,
-  deleteReview,
-  getBookReviews,
-  updateReview,
-} from '../services/reviewService';
+  useGetBookReviewsQuery,
+  useCreateReviewMutation,
+  useUpdateReviewMutation,
+  useDeleteReviewMutation,
+} from '../services/reviewApi';
+import { useGetBookByIdQuery } from '../services/bookApi';
+import { useAddCartItemMutation } from '../services/cartApi';
 import {
-  addItemToWishlist,
-  fetchWishlist,
-  removeItemFromWishlist,
-} from '../features/wishlist/wishlistSlice';
-import type { Book } from '../types/book';
+  useGetWishlistQuery,
+  useAddWishlistItemMutation,
+  useRemoveWishlistItemMutation,
+} from '../services/wishlistApi';
 import type { Review } from '../types/review';
-
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { useAppSelector } from '../store/hooks';
 
 const REVIEW_PAGE_SIZE = 10;
 
@@ -60,25 +59,50 @@ function RatingStars({
 function BookDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
   const { confirm, notify } = useUI();
 
   const user = useAppSelector((state) => state.auth.user);
   const isAdmin = user?.role === 'admin';
   const authStatus = useAppSelector((state) => state.auth.status);
 
-
-
   const [wishlistPending, setWishlistPending] = useState(false);
 
-  const [book, setBook] = useState<Book | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const validBookId = id && /^[1-9]\d*$/.test(id)
+    ? Number(id)
+    : undefined;
 
   const {
-    wishlist,
-    status: wishlistStatus,
-  } = useAppSelector((state) => state.wishlist);
+    data: book = null,
+    isLoading: loading,
+    error: bookQueryError,
+  } = useGetBookByIdQuery(validBookId!, {
+    skip: validBookId === undefined,
+  });
+
+  const error =
+    validBookId === undefined
+      ? 'Invalid book ID.'
+      : bookQueryError && 'data' in bookQueryError
+        ? typeof bookQueryError.data === 'object' &&
+          bookQueryError.data !== null &&
+          'message' in bookQueryError.data &&
+          typeof bookQueryError.data.message === 'string'
+          ? bookQueryError.data.message
+          : 'Unable to load book.'
+        : null;
+
+  const {
+    data: wishlist,
+    isLoading: wishlistLoading,
+  } = useGetWishlistQuery(undefined, {
+    skip: authStatus !== 'authenticated' || !user || isAdmin,
+  });
+
+  const [addCartItem, { isLoading: addingToCart }] =
+    useAddCartItemMutation();
+
+  const [addWishlistItem] = useAddWishlistItemMutation();
+  const [removeWishlistItem] = useRemoveWishlistItemMutation();
 
   const wishlistItem = wishlist?.WishlistItems.find(
     (item) => item.bookId === book?.id
@@ -87,14 +111,7 @@ function BookDetails() {
   const isWishlisted = Boolean(wishlistItem);
 
   const [cartMessage, setCartMessage] = useState<string | null>(null);
-  const [addingToCart, setAddingToCart] = useState(false);
-
-  const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewPage, setReviewPage] = useState(1);
-  const [totalReviewPages, setTotalReviewPages] = useState(0);
-  const [totalReviews, setTotalReviews] = useState(0);
-  const [reviewsLoading, setReviewsLoading] = useState(false);
-  const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
 
   const [rating, setRating] = useState(5);
@@ -106,104 +123,42 @@ function BookDetails() {
   const [editingComment, setEditingComment] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [deletingReviewId, setDeletingReviewId] = useState<number | null>(null);
-
-
-
-  useEffect(() => {
-    if (
-      authStatus === 'authenticated' &&
-      wishlistStatus === 'idle'
-    ) {
-      void dispatch(fetchWishlist());
+  const {
+    data: reviewsResponse,
+    isFetching: reviewsLoading,
+    error: reviewsQueryError,
+  } = useGetBookReviewsQuery(
+    {
+      bookId: validBookId ?? 0,
+      page: reviewPage,
+      limit: REVIEW_PAGE_SIZE,
+    },
+    {
+      skip: validBookId === undefined,
     }
-  }, [authStatus, wishlistStatus, dispatch]);
+  );
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const reviews = reviewsResponse?.data ?? [];
+  const totalReviews = reviewsResponse?.pagination.totalReviews ?? 0;
+  const totalReviewPages = reviewsResponse?.pagination.totalPages ?? 0;
 
-    async function fetchBook() {
-      try {
-        setLoading(true);
-        setError(null);
+  const [mutationReviewError, setMutationReviewError] =
+    useState<string | null>(null);
 
-        if (!id || !/^[1-9]\d*$/.test(id)) {
-          throw new Error('Invalid book ID.');
-        }
-
-        const result = await getBookById(Number(id));
-
-        if (!controller.signal.aborted) {
-          setBook(result);
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Unable to load book.');
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void fetchBook();
-    return () => controller.abort();
-  }, [id]);
-
-  useEffect(() => {
-    if (!book) return;
-
-    let isActive = true;
-
-    async function fetchReviews() {
-      try {
-        setReviewsLoading(true);
-        setReviewError(null);
-
-        const response = await getBookReviews(book!.id, {
-          page: reviewPage,
-          limit: REVIEW_PAGE_SIZE,
-        });
-
-        if (isActive) {
-          setReviews(response.data);
-          setTotalReviews(response.pagination.totalReviews);
-          setTotalReviewPages(response.pagination.totalPages);
-        }
-      } catch (err) {
-        if (isActive) {
-          setReviewError(
-            err instanceof Error ? err.message : 'Unable to load reviews.'
-          );
-        }
-      } finally {
-        if (isActive) setReviewsLoading(false);
-      }
-    }
-
-    void fetchReviews();
-
-    return () => {
-      isActive = false;
-    };
-  }, [book, reviewPage]);
-
-  async function refreshBookAndReviews() {
-    if (!book) return;
-
-    const [updatedBook, updatedReviews] = await Promise.all([
-      getBookById(book.id),
-      getBookReviews(book.id, {
-        page: reviewPage,
-        limit: REVIEW_PAGE_SIZE,
-      }),
-    ]);
-
-    setBook(updatedBook);
-    setReviews(updatedReviews.data);
-    setTotalReviews(updatedReviews.pagination.totalReviews);
-    setTotalReviewPages(updatedReviews.pagination.totalPages);
-  }
+  const reviewError =
+    mutationReviewError ??
+    (reviewsQueryError
+      ? 'data' in reviewsQueryError
+        ? typeof reviewsQueryError.data === 'object' &&
+          reviewsQueryError.data !== null &&
+          'message' in reviewsQueryError.data
+          ? String(reviewsQueryError.data.message)
+          : 'Unable to load reviews.'
+        : reviewsQueryError.message ?? 'Unable to load reviews.'
+      : null);
+  const [createReviewMutation] = useCreateReviewMutation();
+  const [updateReviewMutation] = useUpdateReviewMutation();
+  const [deleteReviewMutation] = useDeleteReviewMutation();
 
   async function handleAddToCart() {
     if (!book) return;
@@ -214,24 +169,26 @@ function BookDetails() {
           from: { pathname: `/books/${book.id}` },
           pendingAction: 'cart',
           bookId: book.id,
+          book,
         },
       });
       return;
     }
 
     try {
-      setAddingToCart(true);
       setCartMessage(null);
 
-      await dispatch(addItemToCart({ bookId: book.id, quantity: 1 })).unwrap();
+      await addCartItem({
+        bookId: book.id,
+        quantity: 1,
+        book,
+      }).unwrap();
 
       setCartMessage('Book added to your cart successfully.');
     } catch (err) {
       setCartMessage(
         err instanceof Error ? err.message : 'Unable to add book to cart.'
       );
-    } finally {
-      setAddingToCart(false);
     }
   }
 
@@ -244,26 +201,26 @@ function BookDetails() {
           from: { pathname: `/books/${book.id}` },
           pendingAction: 'wishlist',
           bookId: book.id,
+          book,
         },
       });
       return;
     }
 
-    if (wishlistStatus === 'loading') return;
+    if (wishlistLoading) return;
 
     setWishlistPending(true);
 
     try {
       if (wishlistItem) {
-        await dispatch(
-          removeItemFromWishlist(wishlistItem.id)
-        ).unwrap();
+        await removeWishlistItem(wishlistItem.id).unwrap();
 
         notify.success('Book removed from your wishlist.');
       } else {
-        await dispatch(
-          addItemToWishlist(book.id)
-        ).unwrap();
+        await addWishlistItem({
+          bookId: book.id,
+          book,
+        }).unwrap();
 
         notify.success('Book added to your wishlist.');
       }
@@ -293,23 +250,22 @@ function BookDetails() {
 
     try {
       setSubmittingReview(true);
-      setReviewError(null);
+      setMutationReviewError(null);
       setReviewMessage(null);
 
-      await createReview({
+      await createReviewMutation({
         bookId: book.id,
         rating,
         comment: comment.trim() || null,
-      });
+      }).unwrap();
 
       setRating(5);
       setComment('');
       setReviewPage(1);
 
-      await refreshBookAndReviews();
       setReviewMessage('Your review was submitted successfully.');
     } catch (err) {
-      setReviewError(
+      setMutationReviewError(
         err instanceof Error ? err.message : 'Unable to submit review.'
       );
     } finally {
@@ -321,7 +277,7 @@ function BookDetails() {
     setEditingReviewId(review.id);
     setEditingRating(review.rating);
     setEditingComment(review.comment ?? '');
-    setReviewError(null);
+    setMutationReviewError(null);
     setReviewMessage(null);
   }
 
@@ -333,23 +289,23 @@ function BookDetails() {
 
   async function handleUpdateReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (editingReviewId === null) return;
-
+    if (!book || editingReviewId === null) return;
     try {
       setSavingEdit(true);
-      setReviewError(null);
+      setMutationReviewError(null);
       setReviewMessage(null);
 
-      await updateReview(editingReviewId, {
+      await updateReviewMutation({
+        bookId: book.id,
+        reviewId: editingReviewId,
         rating: editingRating,
         comment: editingComment.trim() || null,
-      });
+      }).unwrap();
 
       cancelEditing();
-      await refreshBookAndReviews();
       setReviewMessage('Your review was updated successfully.');
     } catch (err) {
-      setReviewError(
+      setMutationReviewError(
         err instanceof Error ? err.message : 'Unable to update review.'
       );
     } finally {
@@ -358,6 +314,7 @@ function BookDetails() {
   }
 
   async function handleDeleteReview(reviewId: number) {
+    if (!book) return;
     const confirmed = await confirm({
       title: 'Delete your review?',
       message:
@@ -371,24 +328,23 @@ function BookDetails() {
 
     try {
       setDeletingReviewId(reviewId);
-      setReviewError(null);
+      setMutationReviewError(null);
       setReviewMessage(null);
 
-      await deleteReview(reviewId);
-
+      await deleteReviewMutation({
+        bookId: book.id,
+        reviewId,
+      }).unwrap();
       if (editingReviewId === reviewId) {
         cancelEditing();
       }
-
-      await refreshBookAndReviews();
-
       notify.success('Your review was deleted successfully.');
       setReviewMessage('Your review was deleted successfully.');
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Unable to delete review.';
 
-      setReviewError(message);
+      setMutationReviewError(message);
       notify.error(message);
     } finally {
       setDeletingReviewId(null);
@@ -518,7 +474,7 @@ function BookDetails() {
                   onClick={() => void handleToggleWishlist()}
                   disabled={
                     wishlistPending ||
-                    wishlistStatus === 'loading' ||
+                    wishlistLoading ||
                     authStatus === 'loading'
                   }
                   aria-label={

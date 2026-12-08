@@ -24,8 +24,9 @@ import {
   loginWithGoogle,
 } from '../features/auth/authSlice';
 
-import { addItemToCart } from '../features/cart/cartSlice';
-import { addItemToWishlist } from '../features/wishlist/wishlistSlice';
+import { useAddCartItemMutation } from '../services/cartApi';
+import { useAddWishlistItemMutation } from '../services/wishlistApi';
+import type { Book } from '../types/book';
 import GoogleSignInButton from '../components/common/GoogleSignInButton';
 
 import { useAppDispatch } from '../store/hooks';
@@ -48,8 +49,23 @@ interface LoginError {
   requiresVerification?: boolean;
 }
 
+interface LoginLocationState {
+  registered?: boolean;
+  verified?: boolean;
+  verificationMessage?: string;
+  email?: string;
+  from?: {
+    pathname?: string;
+  };
+  pendingAction?: 'cart' | 'wishlist';
+  bookId?: number;
+  book?: Book;
+}
+
 function Login() {
   const dispatch = useAppDispatch();
+  const [addCartItem] = useAddCartItemMutation();
+const [addWishlistItem] = useAddWishlistItemMutation();
   const navigate = useNavigate();
   const location = useLocation();
   const { notify } = useUI();
@@ -76,49 +92,54 @@ function Login() {
   const enteredEmail = watch('email');
 
   async function continueAfterLogin() {
-    const bookId = state?.bookId;
+  const bookId = state?.bookId;
 
-    const isValidBookId =
-      typeof bookId === 'number' &&
-      Number.isSafeInteger(bookId) &&
-      bookId > 0;
+  const isValidBookId =
+    typeof bookId === 'number' &&
+    Number.isSafeInteger(bookId) &&
+    bookId > 0;
 
-    if (isValidBookId && state?.pendingAction === 'cart') {
-      try {
-        await dispatch(
-          addItemToCart({ bookId, quantity: 1 })
-        ).unwrap();
+  if (isValidBookId && state?.pendingAction === 'cart') {
+    try {
+      await addCartItem({
+        bookId,
+        quantity: 1,
+        book: state.book,
+      }).unwrap();
 
-        navigate('/cart', { replace: true });
-        return;
-      } catch (err) {
-        setActionError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to add book to cart.'
-        );
-        return;
-      }
+      navigate('/cart', { replace: true });
+      return;
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to add book to cart.'
+      );
+      return;
     }
-
-    if (isValidBookId && state?.pendingAction === 'wishlist') {
-      try {
-        await dispatch(addItemToWishlist(bookId)).unwrap();
-
-        navigate('/wishlist', { replace: true });
-        return;
-      } catch (err) {
-        setActionError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to add book to wishlist.'
-        );
-        return;
-      }
-    }
-
-    navigate(state?.from?.pathname ?? '/', { replace: true });
   }
+
+  if (isValidBookId && state?.pendingAction === 'wishlist') {
+    try {
+      await addWishlistItem({
+        bookId,
+        book: state.book,
+      }).unwrap();
+
+      navigate('/wishlist', { replace: true });
+      return;
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to add book to wishlist.'
+      );
+      return;
+    }
+  }
+
+  navigate(state?.from?.pathname ?? '/', { replace: true });
+}
 
   async function onSubmit(values: LoginFormValues) {
     setActionError(null);

@@ -1,50 +1,31 @@
-import { useEffect, useState } from 'react';
+
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
 import BookCard from './BookCard';
-import { getBooks } from '../../services/bookService';
-import type { Book } from '../../types/book';
+import { useGetBooksQuery } from '../../services/bookApi';
 
 function FeaturedBooks() {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: response,
+    isLoading,
+    error,
+  } = useGetBooksQuery({
+    page: 1,
+    limit: 4,
+  });
 
-  useEffect(() => {
-    let isMounted = true;
+  const books = response?.data.slice(0, 4) ?? [];
 
-    async function fetchBooks() {
-      try {
-        const response = await getBooks({
-          page: 1,
-          limit: 4,
-        });
-
-        if (isMounted) {
-          setBooks(response.data.slice(0, 4));
-        }
-      } catch (err) {
-        if (isMounted) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load books.'
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void fetchBooks();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const errorMessage =
+    error && 'data' in error
+      ? typeof error.data === 'object' &&
+        error.data !== null &&
+        'message' in error.data &&
+        typeof error.data.message === 'string'
+        ? error.data.message
+        : 'Unable to load books.'
+      : 'Unable to load books.';
 
   return (
     <section className="home-featured">
@@ -61,23 +42,23 @@ function FeaturedBooks() {
         </Link>
       </div>
 
-      {loading && (
+      {isLoading && (
         <p className="home-featured__message">Loading books...</p>
       )}
 
       {error && (
         <p className="home-featured__message" role="alert">
-          {error}
+          {errorMessage}
         </p>
       )}
 
-      {!loading && !error && books.length === 0 && (
+      {!isLoading && !error && books.length === 0 && (
         <p className="home-featured__message">
           Our collection is being updated. Please check back soon.
         </p>
       )}
 
-      {!loading && !error && books.length > 0 && (
+      {!isLoading && !error && books.length > 0 && (
         <div className="home-featured__grid">
           {books.map((book) => (
             <BookCard key={book.id} book={book} />

@@ -163,7 +163,6 @@ const authSlice = createSlice({
 
       // Google Login
       .addCase(loginWithGoogle.pending, (state) => {
-        state.status = 'loading';
         state.error = null;
       })
       .addCase(loginWithGoogle.fulfilled, (state, action) => {
@@ -178,7 +177,6 @@ const authSlice = createSlice({
 
       // Registration
       .addCase(register.pending, (state) => {
-        state.status = 'loading';
         state.error = null;
       })
       .addCase(register.fulfilled, (state) => {

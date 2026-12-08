@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,12 +11,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
-import {
-  getOrderById,
-  initiatePayment,
-} from '../services/orderService';
+import { initiatePayment } from '../services/orderService';
+import { useGetOrderByIdQuery } from '../services/orderApi';
 
-import type { Order, PaymentProvider } from '../types/order';
+import type { PaymentProvider } from '../types/order';
 import { useAppSelector } from '../store/hooks';
 
 function formatStatus(status: string) {
@@ -25,55 +23,33 @@ function formatStatus(status: string) {
 
 function OrderConfirmation() {
   const { id } = useParams<{ id: string }>();
+  const orderId = Number(id);
 
-  const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const isValidOrderId =
+    Boolean(id) &&
+    Number.isSafeInteger(orderId) &&
+    orderId > 0;
+
+  const {
+    data: order,
+    isLoading: loading,
+    error: queryError,
+    refetch: refetchOrder,
+  } = useGetOrderByIdQuery(orderId, {
+    skip: !isValidOrderId,
+  });
+
+  const error = !isValidOrderId
+    ? 'Invalid order ID.'
+    : queryError
+      ? queryError instanceof Error
+        ? queryError.message
+        : 'Unable to load this order.'
+      : null;
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentInitiating, setPaymentInitiating] = useState(false);
 
   const { user } = useAppSelector((state) => state.auth);
-
-  useEffect(() => {
-    let isActive = true;
-
-    async function loadOrder() {
-      const orderId = Number(id);
-
-      if (!id || !Number.isSafeInteger(orderId) || orderId <= 0) {
-        setError('Invalid order ID.');
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const response = await getOrderById(orderId);
-
-        if (isActive) {
-          setOrder(response.data);
-          setError(null);
-        }
-      } catch (err) {
-        if (isActive) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load this order.'
-          );
-        }
-      } finally {
-        if (isActive) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadOrder();
-
-    return () => {
-      isActive = false;
-    };
-  }, [id]);
 
   async function handlePayment(provider: PaymentProvider) {
     if (!order || paymentInitiating) return;
@@ -85,8 +61,7 @@ function OrderConfirmation() {
       const response = await initiatePayment(order.id, provider);
 
       if (response.data.paymentStatus === 'completed') {
-        const updatedOrder = await getOrderById(order.id);
-        setOrder(updatedOrder.data);
+        await refetchOrder().unwrap();
         setPaymentInitiating(false);
         return;
       }
