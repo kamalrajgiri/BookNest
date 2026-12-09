@@ -34,7 +34,7 @@ function NotificationIcon({ type }: { type: AppNotification['type'] }) {
 function Notifications() {
   const { data, isLoading, error } = useGetNotificationsQuery(undefined, {
     refetchOnMountOrArgChange: true,
-    pollingInterval: 30000,
+    pollingInterval: 15000,
   });
 
   const [markRead] = useMarkNotificationReadMutation();
