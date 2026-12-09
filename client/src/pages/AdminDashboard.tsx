@@ -120,7 +120,7 @@ const [updateOrderStatusMutation] =
   const [form, setForm] = useState<BookInput>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [coverSaving, setCoverSaving] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
