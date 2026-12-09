@@ -117,10 +117,6 @@ if (!['http:', 'https:'].includes(parsedClientUrl.protocol)) {
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
 
-const resendApiKey = getRequiredValue(process.env.RESEND_API_KEY, 'RESEND_API_KEY');
-const resendFrom = getRequiredValue(process.env.RESEND_FROM, 'RESEND_FROM');
-
-
 function getRequiredValue(
   value: string | undefined,
   variableName: string
@@ -146,6 +142,21 @@ const cloudinaryApiSecret = getRequiredValue(
   process.env.CLOUDINARY_API_SECRET,
   'CLOUDINARY_API_SECRET'
 );
+
+// Email verification (OTP). Required by default.
+// Set EMAIL_VERIFICATION_REQUIRED=false only for quick local testing.
+const emailVerificationRequired =
+  (process.env.EMAIL_VERIFICATION_REQUIRED || 'true').toLowerCase() !== 'false';
+
+const brevoApiKey = emailVerificationRequired
+  ? getRequiredValue(process.env.BREVO_API_KEY, 'BREVO_API_KEY')
+  : (process.env.BREVO_API_KEY || '').trim();
+
+const brevoSenderEmail = emailVerificationRequired
+  ? getRequiredValue(process.env.BREVO_SENDER_EMAIL, 'BREVO_SENDER_EMAIL')
+  : (process.env.BREVO_SENDER_EMAIL || '').trim();
+
+const brevoSenderName = (process.env.BREVO_SENDER_NAME || 'BookNest').trim();
 
 export const config = {
   port: getPositiveInteger(process.env.PORT, 5000, 'PORT'),
@@ -178,5 +189,10 @@ export const config = {
     apiKey: cloudinaryApiKey,
     apiSecret: cloudinaryApiSecret,
   },
-resend: { apiKey: resendApiKey, from: resendFrom },
+  emailVerificationRequired,
+brevo: {
+  apiKey: brevoApiKey,
+  senderEmail: brevoSenderEmail,
+  senderName: brevoSenderName,
+},
 };

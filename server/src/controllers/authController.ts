@@ -123,7 +123,7 @@ export async function register(
                         email: normalizedEmail,
                         passwordHash,
                         role: 'customer',
-                        emailVerified: false,
+                        emailVerified: !env.emailVerificationRequired,
                     },
                     { transaction }
                 );
@@ -137,7 +137,7 @@ export async function register(
                     { userId: user.id },
                     { transaction }
                 );
-
+if (env.emailVerificationRequired) {
                 await EmailVerification.create(
                     {
                         userId: user.id,
@@ -148,12 +148,14 @@ export async function register(
                     },
                     { transaction }
                 );
-
+            }
                 return user;
             }
         );
+    
 
         // Send the OTP after the database transaction commits.
+        if (env.emailVerificationRequired) {
         try {
             await sendVerificationEmail(
                 normalizedEmail,
@@ -167,11 +169,11 @@ export async function register(
                 requiresVerification: true,
             });
             return;
-        }
+        }}
 
         res.status(201).json({
-            message: 'Registration successful. Please check your email for the verification code.',
-            requiresVerification: true,
+            message:env.emailVerificationRequired ? 'Registration successful. Please check your email for the verification code.' : 'Registration successful. You can now log in.',
+            requiresVerification: env.emailVerificationRequired,
             user: {
                 id: createdUser.id,
                 name: createdUser.name,
@@ -405,7 +407,7 @@ export async function resendVerificationEmail(
                     verificationData,
                     { transaction }
                 );
-            } else {
+            } else if (env.emailVerificationRequired){
                 await EmailVerification.create(
                     {
                         userId: lockedUser.id,

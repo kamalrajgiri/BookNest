@@ -32,7 +32,6 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
         req.user = payload;
         next();
     } catch (error) {
-        console.log('Access token verification failed', error);
         res.status(401).json({
             message: 'Invalid or expired access token.',
         });

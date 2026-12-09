@@ -15,8 +15,12 @@ async function startServer() {
     startEmailVerificationCleanup();
 
     // Uncomment for production 
-    await sequelize.sync({ alter: true });
-    console.log('[server]: Database models synchronized.');
+    // Schema sync is opt-in. Use migrations (npm run db:migrate) normally.
+    // Set DB_SYNC=true only once to create tables on an empty database.
+    if (process.env.DB_SYNC === 'true') {
+      await sequelize.sync({ alter: true });
+      console.log('[server]: Database models synchronized.');
+    }
 
     app.listen(PORT, () => {
       console.log(`[server]: Server is running in ${config.nodeEnv} mode at http://localhost:${PORT}`);

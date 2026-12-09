@@ -53,19 +53,24 @@ function Register() {
   async function onSubmit(values: RegisterFormValues) {
     dispatch(clearAuthError());
     try {
-      await dispatch(
+      const result = await dispatch(
         registerUser({
           name: values.name,
           email: values.email,
           password: values.password,
         })
       ).unwrap();
+      if(result.requiresVerification){
       notify.success('Verification code sent to your email');
 
       navigate('/verify-email', {
         replace: true,
         state: { email: values.email },
       });
+    } else {
+      notify.success('Account created. Please log in.');
+        navigate('/login', { replace: true });
+    }
     } catch (err) {
       notify.error(
         typeof err === 'string'
@@ -73,7 +78,7 @@ function Register() {
           : err instanceof Error
             ? err.message
             : 'Registration failed.'
-      )
+      );
       dispatch(clearAuthError());
     }
   }
