@@ -61,9 +61,11 @@ function createLimiter(windowMinutes: number, max: number, message: string) {
   });
 }
 
-app.use('/api/auth', createLimiter(
-  15,80, 'Too many attempts. Please try again later.'
-));
+app.use('/api/auth/login', createLimiter(15, 20, 'Too many login attempts. Please try again later.'));
+app.use('/api/auth/register', createLimiter(60, 20, 'Too many registration attempts. Please try again later.'));
+app.use('/api/auth/verify-email', createLimiter(15, 20, 'Too many verification attempts. Please try again later.'));
+app.use('/api/auth/resend-verification', createLimiter(60, 10, 'Too many requests. Please try again later.'));
+
 app.use('/api/auth', authRoutes);
 app.use('/api/books', bookRoutes);
 app.use('/api/cart', cartRoutes);

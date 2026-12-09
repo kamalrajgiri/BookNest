@@ -544,10 +544,22 @@ export async function updateOrderStatus(
     }
 
     await order.update({ status });
-
+const updatedOrder = await Order.findByPk(orderId, {
+  include: [
+    {
+      model: OrderItem,
+      include: [{ model: Book }]
+    },
+    { model: Payment },
+    {
+      model: User,
+      attributes: ['id', 'name', 'email']
+    }
+  ]
+});
     res.status(200).json({
       message: 'Order status updated successfully.',
-      data: order
+      data: updatedOrder ?? order
     });
   } catch (error) {
     const result = getErrorResponse(error);

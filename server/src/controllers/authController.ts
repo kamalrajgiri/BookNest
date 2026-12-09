@@ -137,42 +137,45 @@ export async function register(
                     { userId: user.id },
                     { transaction }
                 );
-if (env.emailVerificationRequired) {
-                await EmailVerification.create(
-                    {
-                        userId: user.id,
-                        codeHash,
-                        expiresAt: new Date(Date.now() + OTP_EXPIRY_MS),
-                        attempts: 0,
-                        sentAt: new Date(),
-                    },
-                    { transaction }
-                );
-            }
+                if (env.emailVerificationRequired) {
+                    await EmailVerification.create(
+                        {
+                            userId: user.id,
+                            codeHash,
+                            expiresAt: new Date(Date.now() + OTP_EXPIRY_MS),
+                            attempts: 0,
+                            sentAt: new Date(),
+                        },
+                        { transaction }
+                    );
+                }
                 return user;
             }
         );
-    
+
 
         // Send the OTP after the database transaction commits.
         if (env.emailVerificationRequired) {
-        try {
-            await sendVerificationEmail(
-                normalizedEmail,
-                verificationCode
-            );
-        } catch (emailError) {
-            console.error('[auth]: Verification email failed:', emailError);
-            res.status(503).json({
-                message:
-                    'Your account was created, but the verification email could not be sent. Please request a new code.',
-                requiresVerification: true,
-            });
-            return;
-        }}
+            try {
+                await sendVerificationEmail(
+                    normalizedEmail,
+                    verificationCode
+                );
+            } catch (emailError) {
+                console.error('[auth]: Verification email failed:', emailError);
+                res.status(503).json({
+                    message:
+                        'Your account was created, but the verification email could not be sent. Please request a new code.',
+                    requiresVerification: true,
+                });
+                return;
+            }
+        }
 
         res.status(201).json({
-            message:env.emailVerificationRequired ? 'Registration successful. Please check your email for the verification code.' : 'Registration successful. You can now log in.',
+            message: env.emailVerificationRequired
+                ? 'Registration successful. Please check your email for the verification code.'
+                : 'Registration successful. You can now log in.',
             requiresVerification: env.emailVerificationRequired,
             user: {
                 id: createdUser.id,
@@ -407,7 +410,7 @@ export async function resendVerificationEmail(
                     verificationData,
                     { transaction }
                 );
-            } else if (env.emailVerificationRequired){
+            } else if (env.emailVerificationRequired) {
                 await EmailVerification.create(
                     {
                         userId: lockedUser.id,

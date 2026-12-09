@@ -16,7 +16,10 @@ const {
   data: ordersResponse,
   isLoading: loading,
   error: queryError,
-} = useGetOrdersQuery();
+} = useGetOrdersQuery(undefined,{
+  refetchOnMountOrArgChange:true,
+  pollingInterval:30000,
+});
 
 const orders = ordersResponse?.data ?? [];
 

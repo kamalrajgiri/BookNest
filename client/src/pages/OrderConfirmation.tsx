@@ -37,6 +37,8 @@ function OrderConfirmation() {
     refetch: refetchOrder,
   } = useGetOrderByIdQuery(orderId, {
     skip: !isValidOrderId,
+    refetchOnMountOrArgChange:true,
+    pollingInterval:30000,
   });
 
   const error = !isValidOrderId

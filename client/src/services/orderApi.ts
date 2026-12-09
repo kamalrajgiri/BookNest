@@ -47,6 +47,7 @@ export const orderApi = apiApi.injectEndpoints({
         body: { status },
       }),
       transformResponse: (response: OrderResponse) => response.data,
+      invalidatesTags: ['Order'],
 
       async onQueryStarted(
         { orderId },
@@ -65,17 +66,21 @@ export const orderApi = apiApi.injectEndpoints({
                 );
 
                 if (index !== -1) {
-                  draft.data[index] = updatedOrder;
+                  draft.data[index].status = updatedOrder.status;
+                  draft.data[index].updatedAt = updatedOrder.updatedAt;
                 }
               },
             ),
           );
 
           dispatch(
-            orderApi.util.upsertQueryData(
+            orderApi.util.updateQueryData(
               'getOrderById',
               orderId,
-              updatedOrder,
+              (draft) => {
+                draft.status = updatedOrder.status;
+                draft.updatedAt = updatedOrder.updatedAt;
+              },
             ),
           );
         } catch {
