@@ -8,7 +8,7 @@ import Order from '../models/Order.js';
 import OrderItem from '../models/OrderItem.js';
 import Payment from '../models/Payment.js';
 import User from '../models/User.js';
-
+import { notifyUser } from '../services/notificationService.js';
 class HttpError extends Error {
   constructor(
     public statusCode: number,
@@ -247,7 +247,12 @@ export async function createOrder(
         };
       }
     );
-
+    void notifyUser(
+      userId,
+      `Order #${orderData.id} was placed. Complete the payment to confirm it.`,
+      'order_update'
+    );
+    
     res.status(201).json({
       message: 'Order created successfully.',
       data: orderData
@@ -481,6 +486,11 @@ export async function cancelOrder(
         return order;
       }
     );
+    void notifyUser(
+      userId,
+      `Order #${orderId} was cancelled.`,
+      'order_update'
+    );
 
     res.status(200).json({
       message: 'Order cancelled successfully.',
@@ -544,19 +554,32 @@ export async function updateOrderStatus(
     }
 
     await order.update({ status });
-const updatedOrder = await Order.findByPk(orderId, {
-  include: [
-    {
-      model: OrderItem,
-      include: [{ model: Book }]
-    },
-    { model: Payment },
-    {
-      model: User,
-      attributes: ['id', 'name', 'email']
-    }
-  ]
-});
+
+    // Keep your existing Order.findByPk(...) refetch below.
+    const statusMessages: Record<string, string> = {
+      processing: `Your Order #${orderId} is now being processed.`,
+      shipped: `Your Order #${orderId} has been shipped.`,
+      delivered: `Your Order #${orderId} has been delivered. You can now review your books.`
+    };
+
+    void notifyUser(
+      order.userId,
+      statusMessages[status] ?? `Your Order #${orderId} status changed to ${status}.`,
+      'order_update'
+    );
+    const updatedOrder = await Order.findByPk(orderId, {
+      include: [
+        {
+          model: OrderItem,
+          include: [{ model: Book }]
+        },
+        { model: Payment },
+        {
+          model: User,
+          attributes: ['id', 'name', 'email']
+        }
+      ]
+    });
     res.status(200).json({
       message: 'Order status updated successfully.',
       data: updatedOrder ?? order

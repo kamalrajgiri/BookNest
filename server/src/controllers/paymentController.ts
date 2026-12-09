@@ -11,6 +11,7 @@ import Payment, {
 } from '../models/Payment.js';
 import PaymentAttempt from '../models/PaymentAttempt.js';
 import User from '../models/User.js';
+import { notifyUser } from '../services/notificationService.js';
 
 // --------------------------------------------------
 // Types
@@ -546,6 +547,13 @@ async function completeKhaltiPayment(
 
     await payment.save({ transaction });
     await order.save({ transaction });
+    transaction.afterCommit(() => {
+      void notifyUser(
+        order.userId,
+        `Payment received for Order #${order.id}. Thank you for shopping with BookNest!`,
+        'payment_update'
+      );
+    });
   });
 }
 
@@ -651,6 +659,13 @@ async function completeStripePayment(
 
     await payment.save({ transaction });
     await order.save({ transaction });
+    transaction.afterCommit(() => {
+      void notifyUser(
+        order.userId,
+        `Payment received for Order #${order.id}. Thank you for shopping with BookNest!`,
+        'payment_update'
+      );
+    });
   });
 }
 

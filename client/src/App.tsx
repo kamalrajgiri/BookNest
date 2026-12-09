@@ -29,15 +29,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import VerifyEmail from './pages/VerifyEmail';
 import { useGetWishlistQuery } from './services/wishlistApi';
-
-function NotificationsPage() {
-  return <>
-    <h1>My Notifications</h1>
-    <p>No notifications currently. </p>
-  </>;
-}
-
-
+import Notifications from './pages/Notifications';
 
 function AppContent() {
   const dispatch = useAppDispatch();
@@ -71,7 +63,7 @@ function AppContent() {
           <Route path="/orders" element={<Orders />} />
           <Route path="/orders/:id" element={<OrderConfirmation />} />
           <Route path="/payment/return" element={<PaymentReturn />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/notifications" element={<Notifications />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['admin']} />}>

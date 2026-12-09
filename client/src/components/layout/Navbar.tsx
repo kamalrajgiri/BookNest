@@ -14,7 +14,8 @@ import {
   X,
   UserRound,
 } from 'lucide-react';
-
+import { useGetNotificationsQuery } from '../../services/notificationApi';
+import '../../pages/Notifications.css';
 import { logout as logoutUser } from '../../features/auth/authSlice';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 
@@ -24,6 +25,12 @@ function Navbar() {
 
   const { user } = useAppSelector((state) => state.auth);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: notificationData } = useGetNotificationsQuery(undefined, {
+    skip: user?.role !== 'customer',
+    pollingInterval: 30000,
+  });
+
+  const unreadCount = notificationData?.unreadCount ?? 0;
 
   function closeMenu() {
     setMenuOpen(false);
@@ -133,6 +140,14 @@ function Navbar() {
                     >
                       <Bell size={17} />
                       <span>Notifications</span>
+                      {unreadCount > 0 && (
+                        <span
+                          className="navbar__badge"
+                          aria-label={`${unreadCount} unread notifications`}
+                        >
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                      )}
                     </NavLink>
                   </>
                 )}

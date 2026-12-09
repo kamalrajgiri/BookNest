@@ -63,6 +63,7 @@ export const apiApi = createApi({
     'Wishlist',
     'Order',
     'Review',
+    'Notification'
   ],
   keepUnusedDataFor: 300,
   endpoints: () => ({}),
