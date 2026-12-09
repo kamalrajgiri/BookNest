@@ -1,4 +1,6 @@
+
 import { apiApi } from './apiApi';
+import { streamNotifications } from './api';
 import type { NotificationsResponse } from '../types/notification';
 
 export const notificationApi = apiApi.injectEndpoints({
@@ -8,7 +10,40 @@ export const notificationApi = apiApi.injectEndpoints({
         url: '/notifications',
         params: { limit: 50 },
       }),
+
       providesTags: ['Notification'],
+
+      async onCacheEntryAdded(
+        _arg,
+        {
+          dispatch,
+          cacheDataLoaded,
+          cacheEntryRemoved,
+        }
+      ) {
+        const controller = new AbortController();
+
+        try {
+          await cacheDataLoaded;
+
+          await streamNotifications(
+            () => {
+              dispatch(
+                notificationApi.util.invalidateTags(['Notification'])
+              );
+            },
+            controller.signal
+          );
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            console.error('Notification stream error:', error);
+          }
+        } finally {
+          controller.abort();
+        }
+
+        await cacheEntryRemoved;
+      },
     }),
 
     markNotificationRead: builder.mutation<unknown, number>({

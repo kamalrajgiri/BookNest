@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
-
 import { Notification } from '../models/index.js';
-
+import { addNotificationClient } from '../services/notificationStream.js';
 class HttpError extends Error {
   constructor(
     public statusCode: number,
@@ -55,6 +54,42 @@ function getErrorResponse(error: unknown, res: Response): void {
   res.status(500).json({
     message: 'An unexpected error occurred.',
   });
+}
+
+
+// GET /api/notifications/stream
+// Keep an authenticated connection open for new notifications.
+export function streamNotifications(
+  req: Request,
+  res: Response
+): void {
+  try {
+    const userId = getUserId(req);
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+
+    res.flushHeaders();
+
+    res.write(': connected\n\n');
+
+    const removeClient = addNotificationClient(userId, res);
+
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed && res.writable) {
+        res.write(': keep-alive\n\n');
+      }
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      removeClient();
+    });
+  } catch (error) {
+    getErrorResponse(error, res);
+  }
 }
 
 // GET /api/notifications

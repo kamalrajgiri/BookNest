@@ -150,3 +150,94 @@ export async function apiRequest<T>(
 
   return data as T;
 }
+
+
+export async function streamNotifications(
+  onNotification: () => void,
+  signal: AbortSignal
+): Promise<void> {
+  // Reuse the existing access token, refreshing if necessary.
+  let token = accessToken ?? await refreshAccessToken();
+
+  if (!token) {
+    throw new ApiError('Authentication required.', 401);
+  }
+
+  let response = await fetch(`${API_URL}/notifications/stream`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'text/event-stream',
+    },
+    credentials: 'include',
+    signal,
+  });
+
+  // Retry once if the access token expired.
+  if (response.status === 401) {
+    if (accessToken && token !== accessToken) {
+      token = accessToken;
+    } else {
+      token = await refreshAccessToken();
+    }
+
+    if (!token) {
+      throw new ApiError('Authentication required.', 401);
+    }
+
+    response = await fetch(`${API_URL}/notifications/stream`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'text/event-stream',
+      },
+      credentials: 'include',
+      signal,
+    });
+  }
+
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null);
+    throw new ApiError(
+      getErrorMessage(data),
+      response.status,
+      data
+    );
+  }
+
+  if (!response.body) {
+    throw new Error('Notification stream response has no body.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (!signal.aborted) {
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? '';
+
+      for (const event of events) {
+        const lines = event.split(/\r?\n/);
+        const eventName = lines
+          .find((line) => line.startsWith('event:'))
+          ?.slice(6)
+          .trim();
+
+        if (eventName === 'notification') {
+          onNotification();
+        }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}

@@ -27,7 +27,6 @@ function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { data: notificationData } = useGetNotificationsQuery(undefined, {
     skip: user?.role !== 'customer',
-    pollingInterval: 15000,
   });
 
   const unreadCount = notificationData?.unreadCount ?? 0;

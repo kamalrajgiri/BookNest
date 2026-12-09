@@ -32,10 +32,7 @@ function NotificationIcon({ type }: { type: AppNotification['type'] }) {
 }
 
 function Notifications() {
-  const { data, isLoading, error } = useGetNotificationsQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-    pollingInterval: 15000,
-  });
+  const { data, isLoading, error } = useGetNotificationsQuery();
 
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: markingAll }] =
