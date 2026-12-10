@@ -4,16 +4,12 @@
 
 | | |
 |---|---|
-| **Live site** | _[add Vercel URL]_ |
-| **API** | _[add Railway URL]_ (health check: `/api/health`) |
-| **Demo video** | _[add video link]_ |
+| **Live site** | https://book-nest-dmi7.vercel.app |
 | **Author** | Kamal Raj Giri |
 
 ---
 
 ## Screenshots
-
-> Add screenshots in a `docs/` folder and link them here.
 
 | Home | Book details | Cart and checkout |
 |---|---|---|
@@ -30,10 +26,10 @@
 **Customers**
 - Browse and search books by title or author, with price and rating filters and pagination
 - Cart and wishlist, with quantities checked against live stock
-- Place orders and view order history, with order status that refreshes automatically
+- Place orders and view order history; order status refreshes automatically every 30 seconds
 - Pay with **Khalti** or **Stripe**, resume a pending payment, or switch provider
 - Review books (one review per user per book); average ratings update automatically
-- In-app **notifications** for order placement, payments and status changes, with an unread badge and mark-as-read
+- **Real-time notifications** (Server-Sent Events) for order placement, payments and status changes, with an unread badge and mark-as-read
 
 **Administrators**
 - Create, edit and soft-delete books
@@ -200,9 +196,17 @@ Base path `/api`. See `server/src/routes/` for the full list.
 | Orders | `POST /orders`, `GET /orders`, `GET /orders/:id`, `PATCH /orders/:id/cancel`; admin: `PATCH /orders/:id/status` |
 | Payments | `POST /orders/:id/pay`, `/verify-payment`, `/verify-stripe-payment`, `/change-payment-provider`, `POST /payments/stripe/webhook` |
 | Reviews | `GET /reviews/books/:bookId`, `POST /reviews`, `PATCH` and `DELETE /reviews/:id` |
-| Notifications | `GET /notifications`, `PATCH /notifications/read-all`, `PATCH /notifications/:id/read` |
+| Notifications | `GET /notifications`, `GET /notifications/stream` (SSE), `PATCH /notifications/read-all`, `PATCH /notifications/:id/read` |
 
 ---
+
+## Real-time notifications
+
+Notifications are pushed to the browser with **Server-Sent Events** (SSE):
+
+1. When an order is placed, paid, cancelled or changes status, the server saves a notification row and signals that user's open stream (`GET /api/notifications/stream`).
+2. The stream is authenticated with the access token, sends a keep-alive comment every 25 seconds, and each user only receives their own events.
+3. The browser reads the stream with `fetch` (so the `Authorization` header can be sent), and on each event tells RTK Query to refetch the notification list. The unread badge updates within about a second, with no polling.
 
 ## Design highlights
 
@@ -218,7 +222,9 @@ Base path `/api`. See `server/src/routes/` for the full list.
 - [ ] Automated API tests (registration, order creation, payment verification)
 - [ ] Book categories and genres
 - [ ] Full-text search for large catalogues
-- [ ] Real-time notifications (WebSocket or SSE) instead of polling
+- [x] Real-time notifications with Server-Sent Events (no polling)
+- [ ] Automatic reconnect for the notification stream, and a shared channel (for example Redis) if the API runs on several servers
+- [ ] Real-time order status on the order pages (currently refreshed every 30 seconds)
 - [ ] Admin notifications for new paid orders
 - [ ] Move all schema management to migrations in production
 
