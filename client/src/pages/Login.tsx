@@ -32,18 +32,6 @@ import GoogleSignInButton from '../components/common/GoogleSignInButton';
 import { useAppDispatch } from '../store/hooks';
 import { useUI } from '../context/ui-context';
 
-interface LoginLocationState {
-  registered?: boolean;
-  verified?: boolean;
-  verificationMessage?: string;
-  email?: string;
-  from?: {
-    pathname?: string;
-  };
-  pendingAction?: 'cart' | 'wishlist';
-  bookId?: number;
-}
-
 interface LoginError {
   message?: string;
   requiresVerification?: boolean;
@@ -377,6 +365,7 @@ const [addWishlistItem] = useAddWishlistItemMutation();
               <Link
                 to="/verify-email"
                 state={{
+                  ...state,
                   email: enteredEmail || state?.email || '',
                 }}
               >
@@ -397,7 +386,7 @@ const [addWishlistItem] = useAddWishlistItemMutation();
 
           <p className="auth-footer">
             Don't have an account?{' '}
-            <Link to="/register">Create an account</Link>
+            <Link to="/register" state={state}>Create an account</Link>
           </p>
         </section>
 

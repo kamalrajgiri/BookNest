@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,14 +27,31 @@ import {
 import { useAppDispatch } from '../store/hooks';
 import GoogleSignInButton from '../components/common/GoogleSignInButton';
 import { useUI } from '../context/ui-context';
+import { useAddCartItemMutation } from '../services/cartApi';
+import { useAddWishlistItemMutation } from '../services/wishlistApi';
+import type { Book } from '../types/book';
 
+interface RegisterLocationState {
+  email?: string;
+  from?: {
+    pathname?: string;
+  };
+  pendingAction?: 'cart' | 'wishlist';
+  bookId?: number;
+  book?: Book;
+}
 function Register() {
   const dispatch = useAppDispatch();
   const { notify } = useUI();
   const navigate = useNavigate();
-
+  const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [addCartItem] = useAddCartItemMutation();
+  const [addWishlistItem] = useAddWishlistItemMutation();
+
+  const state = location.state as RegisterLocationState | null;
+
 
   const {
     register,
@@ -60,17 +77,23 @@ function Register() {
           password: values.password,
         })
       ).unwrap();
-      if(result.requiresVerification){
-      notify.success('Verification code sent to your email');
+      if (result.requiresVerification) {
+        notify.success('Verification code sent to your email');
 
-      navigate('/verify-email', {
-        replace: true,
-        state: { email: values.email },
-      });
-    } else {
-      notify.success('Account created. Please log in.');
-        navigate('/login', { replace: true });
-    }
+        navigate('/verify-email', {
+          replace: true,
+          state: { ...location.state, email: values.email },
+        });
+      } else {
+        notify.success('Account created. Please log in.');
+        navigate('/login', {
+          replace: true,
+          state: {
+            ...location.state,
+            email: values.email,
+          }
+        });
+      }
     } catch (err) {
       notify.error(
         typeof err === 'string'
@@ -83,14 +106,64 @@ function Register() {
     }
   }
 
-  async function onGoogleCredential(credential: string) {
-    try {
-      await dispatch(loginWithGoogle(credential)).unwrap();
-      navigate('/', { replace: true });
-    } catch {
-      // Redux stores the authentication error.
+  async function continueAfterGoogleLogin() {
+    const bookId = state?.bookId;
+
+    const isValidBookId =
+      typeof bookId === 'number' &&
+      Number.isSafeInteger(bookId) &&
+      bookId > 0;
+
+    if (isValidBookId && state?.pendingAction === 'cart') {
+      await addCartItem({
+        bookId,
+        quantity: 1,
+        book: state.book,
+      }).unwrap();
+
+      navigate('/cart', { replace: true });
+      return;
     }
+
+    if (isValidBookId && state?.pendingAction === 'wishlist') {
+      await addWishlistItem({
+        bookId,
+        book: state.book,
+      }).unwrap();
+
+      navigate('/wishlist', { replace: true });
+      return;
+    }
+
+    navigate(state?.from?.pathname ?? '/', { replace: true });
   }
+
+async function onGoogleCredential(credential: string) {
+  try {
+    await dispatch(loginWithGoogle(credential)).unwrap();
+
+    notify.success('Successfully signed in with Google!');
+  } catch (err) {
+    notify.error(
+      err instanceof Error
+        ? err.message
+        : typeof err === 'string'
+          ? err
+          : 'Google sign-in failed. Please try again.'
+    );
+    return;
+  }
+
+  try {
+    await continueAfterGoogleLogin();
+  } catch (err) {
+    notify.error(
+      err instanceof Error
+        ? err.message
+        : 'You are signed in, but the requested book action failed.'
+    );
+  }
+}
 
   return (
     <main className="auth-page">
@@ -301,7 +374,7 @@ function Register() {
           </div>
 
           <p className="auth-footer">
-            Already have an account? <Link to="/login">Sign in</Link>
+            Already have an account?{' '} <Link to="/login" state={location.state} >Sign in</Link>
           </p>
         </section>
 

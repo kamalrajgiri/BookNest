@@ -21,6 +21,7 @@ import { useUI } from '../context/ui-context';
 
 interface VerifyEmailLocationState {
     email?: string;
+    [key: string]: unknown;
 }
 
 function VerifyEmail() {
@@ -52,6 +53,7 @@ function VerifyEmail() {
             navigate('/login', {
                 replace: true,
                 state: {
+                    ...state,
                     email: email.trim(),
                 },
             });
@@ -95,7 +97,7 @@ function VerifyEmail() {
         <main className="auth-page">
             <div className="auth-shell">
                 <section className="auth-panel" aria-labelledby="verify-title">
-                    <Link to="/register" className="auth-back-link">
+                    <Link to="/register" state= {state} className="auth-back-link">
                         <ArrowLeft size={16} />
                         Back to registration
                     </Link>
@@ -188,7 +190,7 @@ function VerifyEmail() {
                     </p>
 
                     <p className="auth-footer">
-                        Already verified? <Link to="/login">Sign in</Link>
+                        Already verified? <Link to="/login" state= {state}>Sign in</Link>
                     </p>
                 </section>
 
