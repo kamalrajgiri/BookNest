@@ -10,6 +10,13 @@ export const sequelize = new Sequelize(
         port: config.database.port,
         dialect: "mysql",
 
+        dialectOptions: {
+            ssl: {
+            minVersion: 'TLSv1.2',
+            rejectUnauthorized:true,
+        },
+        },
+
         pool: {
             max: 10,
             min: 0,
