@@ -22,6 +22,7 @@ async function startServer() {
       console.log('[server]: Database models synchronized.');
     }
 
+    const PORT = process.env.PORT || 5000;
     app.listen(PORT, () => {
       console.log(`[server]: Server is running in ${config.nodeEnv} mode at http://localhost:${PORT}`);
     });

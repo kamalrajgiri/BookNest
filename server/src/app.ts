@@ -1,4 +1,5 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
+import { config } from './config/env.js';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -12,14 +13,17 @@ import reviewRoutes from './routes/reviewRoutes.js';
 import { stripeWebhook } from './controllers/paymentController.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 
+
 const app: Application = express();
 // Railway runs behind a proxy; needed so rate limiting sees real client IPs.
 app.set('trust proxy', 1);
 
 app.use(helmet());
 
-const allowedOrigins = [process.env.CLIENT_URL, 'http://localhost:5173'].filter((origin): origin is string => Boolean(origin));
-
+const allowedOrigins = [
+  config.clientUrl,
+  ...(config.nodeEnv === 'development' ? ['http://localhost:5173'] : []),
+];
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -32,6 +36,7 @@ app.use(
     credentials: true,
   })
 );
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
 
 app.post('/api/payments/stripe/webhook',
   express.raw({ type: 'application/json' }),
@@ -41,6 +46,9 @@ app.post('/api/payments/stripe/webhook',
 app.use(express.json());
 app.use(cookieParser());
 
+app.get('/health', (_req: Request, res: Response) => {
+  res.status(200).send('ok');
+});
 app.get('/api/health', (req: Request, res: Response) => {
   res.status(200).json({
     status: true,
